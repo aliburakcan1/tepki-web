@@ -1,0 +1,103 @@
+'use client'
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useAuth } from "@/context/auth-provider"
+import { cn } from "@/lib/utils"
+import { Logo } from "../logo"
+import { Film, LogOut, Star, UserCircle } from "lucide-react"
+
+const navLinks = [
+    { href: "/popular", label: "Popular" },
+    { href: "/last-added", label: "Last Added" },
+    { href: "/random", label: "Random" },
+]
+
+export function Header() {
+    const { user, logOut } = useAuth();
+    const pathname = usePathname();
+
+    return (
+        <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <div className="container flex h-16 max-w-screen-2xl items-center">
+                <Logo inHeader={true} />
+                <nav className="ml-10 hidden md:flex items-center space-x-6 text-sm font-medium">
+                    {navLinks.map(link => (
+                        <Link
+                            key={link.href}
+                            href={link.href}
+                            className={cn(
+                                "transition-colors hover:text-primary",
+                                pathname === link.href ? "text-primary" : "text-foreground/60"
+                            )}
+                        >
+                            {link.label}
+                        </Link>
+                    ))}
+                     {user && (
+                        <Link
+                            href="/favorites"
+                            className={cn(
+                                "transition-colors hover:text-primary",
+                                pathname === "/favorites" ? "text-primary" : "text-foreground/60"
+                            )}
+                        >
+                            Favorites
+                        </Link>
+                    )}
+                </nav>
+
+                <div className="flex flex-1 items-center justify-end space-x-2">
+                    {user ? (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                                    <Avatar className="h-8 w-8">
+                                        <AvatarImage src={user.photoURL ?? ''} alt={user.nickname ?? 'User'} />
+                                        <AvatarFallback>{user.nickname?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
+                                    </Avatar>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-56" align="end" forceMount>
+                                <DropdownMenuLabel className="font-normal">
+                                    <div className="flex flex-col space-y-1">
+                                        <p className="text-sm font-medium leading-none font-headline">{user.nickname}</p>
+                                        <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+                                    </div>
+                                </DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem asChild>
+                                    <Link href="/favorites"><Star className="mr-2 h-4 w-4" /><span>Favorites</span></Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={logOut}>
+                                    <LogOut className="mr-2 h-4 w-4" />
+                                    <span>Log out</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    ) : (
+                        <nav className="space-x-2">
+                           <Button asChild variant="ghost">
+                               <Link href="/login">Log In</Link>
+                           </Button>
+                           <Button asChild>
+                               <Link href="/signup">Sign Up</Link>
+                           </Button>
+                        </nav>
+                    )}
+                </div>
+            </div>
+        </header>
+    )
+}
