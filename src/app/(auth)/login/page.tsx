@@ -15,21 +15,23 @@ import {
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/context/auth-provider";
+import { useLanguage } from "@/context/language-provider";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
-const formSchema = z.object({
-  email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
-});
-
 export default function LoginPage() {
     const { logIn, signInWithGoogle } = useAuth();
+    const { t } = useLanguage();
     const router = useRouter();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+
+    const formSchema = z.object({
+        email: z.string().email({ message: t.login.invalidEmail }),
+        password: z.string().min(6, { message: t.login.passwordMin }),
+    });
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -46,8 +48,8 @@ export default function LoginPage() {
             router.push('/');
         } catch (error) {
             toast({
-                title: "Login Failed",
-                description: "Please check your email and password.",
+                title: t.login.loginFailed,
+                description: t.login.loginFailedDesc,
                 variant: "destructive"
             })
             console.error(error);
@@ -63,8 +65,8 @@ export default function LoginPage() {
             router.push('/');
         } catch (error) {
              toast({
-                title: "Login Failed",
-                description: "Could not sign in with Google.",
+                title: t.login.loginFailed,
+                description: t.login.googleSignInFailed,
                 variant: "destructive"
             })
             console.error(error);
@@ -76,8 +78,8 @@ export default function LoginPage() {
     return (
         <Card className="w-full max-w-sm">
             <CardHeader>
-                <CardTitle className="text-2xl font-headline">Log In</CardTitle>
-                <CardDescription>Enter your email below to login to your account.</CardDescription>
+                <CardTitle className="text-2xl font-headline">{t.login.title}</CardTitle>
+                <CardDescription>{t.login.subtitle}</CardDescription>
             </CardHeader>
             <CardContent>
                 <Form {...form}>
@@ -87,9 +89,9 @@ export default function LoginPage() {
                             name="email"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Email</FormLabel>
+                                    <FormLabel>{t.login.email}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="m@example.com" {...field} />
+                                        <Input placeholder={t.login.emailPlaceholder} {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -100,7 +102,7 @@ export default function LoginPage() {
                             name="password"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Password</FormLabel>
+                                    <FormLabel>{t.login.password}</FormLabel>
                                     <FormControl>
                                         <Input type="password" {...field} />
                                     </FormControl>
@@ -109,14 +111,14 @@ export default function LoginPage() {
                             )}
                         />
                         <Button type="submit" className="w-full" disabled={isLoading}>
-                            {isLoading ? 'Logging in...' : 'Log In'}
+                            {isLoading ? t.login.loggingIn : t.login.loginButton}
                         </Button>
                     </form>
                 </Form>
                 <div className="mt-4 text-center text-sm">
-                    Don&apos;t have an account?{' '}
+                    {t.login.noAccount}{' '}
                     <Link href="/signup" className="underline text-primary hover:text-primary/80">
-                        Sign up
+                        {t.login.signUpLink}
                     </Link>
                 </div>
                  <div className="relative my-4">
@@ -124,11 +126,11 @@ export default function LoginPage() {
                     <span className="w-full border-t" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                    <span className="bg-card px-2 text-muted-foreground">{t.login.orContinue}</span>
                   </div>
                 </div>
                 <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
-                    Sign in with Google
+                    {t.login.signInWithGoogle}
                 </Button>
             </CardContent>
         </Card>

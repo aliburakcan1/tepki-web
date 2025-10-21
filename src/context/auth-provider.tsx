@@ -44,10 +44,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 photoURL
             };
             setUser(profileData);
-            localStorage.setItem('xplorer_user', JSON.stringify(profileData));
+            localStorage.setItem('tepki_user', JSON.stringify(profileData));
         } else {
             setUser(null);
-            localStorage.removeItem('xplorer_user');
+            localStorage.removeItem('tepki_user');
         }
         setLoading(false);
     });
@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         photoURL: firebaseUser.photoURL,
     };
     setUser(profileData);
-    localStorage.setItem('xplorer_user', JSON.stringify(profileData));
+    localStorage.setItem('tepki_user', JSON.stringify(profileData));
     window.dispatchEvent(new Event('storage'));
   };
 

@@ -1,13 +1,16 @@
 
 
+
+
+
 import { getCookie } from './utils';
 import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse } from './types';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-const USER_ID_COOKIE = 'xplorer_user_id';
+const USER_ID_COOKIE = 'tepki_user_id';
 
-async function fetchFromAPI(endpoint: string, options: RequestInit = {}) {
-  const headers = new Headers(options.headers || {});
+// Unified API caller with obfuscated actions
+async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' = 'POST') {
+  const headers = new Headers();
   headers.set('Content-Type', 'application/json');
   const sessionId = getCookie(USER_ID_COOKIE);
   if (sessionId) {
@@ -15,10 +18,27 @@ async function fetchFromAPI(endpoint: string, options: RequestInit = {}) {
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    let url: string;
+    const endpoint = '/api/_'; // Single unified endpoint
+    
+    if (typeof window !== 'undefined') {
+      url = `${window.location.origin}${endpoint}`;
+    } else {
+      const baseUrl = process.env.NEXTAUTH_URL || process.env.VERCEL_URL || 'http://localhost:3000';
+      url = `${baseUrl}${endpoint}`;
+    }
+    
+    const options: RequestInit = { headers };
+    
+    if (method === 'GET') {
+      url += `?a=${action}`;
+      options.method = 'GET';
+    } else {
+      options.method = 'POST';
+      options.body = JSON.stringify({ a: action, d: data });
+    }
+    
+    const response = await fetch(url, options);
 
     if (!response.ok) {
       console.error(`API Error: ${response.status} ${response.statusText}`);
@@ -35,9 +55,7 @@ async function fetchFromAPI(endpoint: string, options: RequestInit = {}) {
     console.error('Network or fetch error:', error);
     return null;
   }
-}
-
-function transformVideo(apiVideo: any): Video {
+}function transformVideo(apiVideo: any): Video {
   return {
     id: apiVideo.tweet_id,
     tweet_id: apiVideo.tweet_id,
@@ -49,11 +67,11 @@ function transformVideo(apiVideo: any): Video {
     description: apiVideo.description || 'No description available.',
     duration: apiVideo.duration || 'N/A',
     author: apiVideo.author || 'Unknown Author',
-    people: apiVideo.people || [],
-    program: apiVideo.program,
-    music: apiVideo.music || [],
-    animal: apiVideo.animal || [],
-    sport: apiVideo.sport || [],
+    people: Array.isArray(apiVideo.people) ? apiVideo.people : [],
+    program: apiVideo.program || undefined,
+    music: Array.isArray(apiVideo.music) ? apiVideo.music : (typeof apiVideo.music === 'string' && apiVideo.music ? [apiVideo.music] : []),
+    animal: Array.isArray(apiVideo.animal) ? apiVideo.animal : [],
+    sport: Array.isArray(apiVideo.sport) ? apiVideo.sport : [],
     has_more_reacts: apiVideo.has_more_reacts,
     score: apiVideo.score,
   };
@@ -61,10 +79,7 @@ function transformVideo(apiVideo: any): Video {
 
 
 export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
-  const response: VideoResponse | null = await fetchFromAPI('/api/videos', {
-    method: 'POST',
-    body: JSON.stringify({ query, page, limit }),
-  });
+  const response: VideoResponse | null = await fetchFromAPI('vs', { query, page, limit });
   if (!response) return { videos: [], hasMore: false };
 
   const videos = response.videos.map(transformVideo);
@@ -74,25 +89,19 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
 };
 
 export const getPopularVideos = async (days: number = 7, limit: number = 12): Promise<Video[]> => {
-  const response: { videos: any[] } | null = await fetchFromAPI('/api/get_popular_videos', {
-      method: 'POST',
-      body: JSON.stringify({ days, limit })
-  });
+  const response: { videos: any[] } | null = await fetchFromAPI('pv', { days, limit });
   if (!response || !response.videos) return [];
   return response.videos.map(transformVideo);
 };
 
 export const getRandomVideo = async (): Promise<Video | null> => {
-  const response = await fetchFromAPI('/api/get_random_reaction', { method: 'GET' });
+  const response = await fetchFromAPI('rv', undefined, 'GET');
   if (!response) return null;
   return transformVideo(response);
 };
 
 export const getLastAddedVideos = async (page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
-    const response: VideoResponse | null = await fetchFromAPI('/api/new_videos', {
-        method: 'POST',
-        body: JSON.stringify({ page, limit })
-    });
+    const response: VideoResponse | null = await fetchFromAPI('nv', { page, limit });
     if (!response) return { videos: [], hasMore: false };
     const videos = response.videos.map(transformVideo);
     const hasMore = (page * limit) < response.total;
@@ -100,33 +109,20 @@ export const getLastAddedVideos = async (page: number = 1, limit: number = 12): 
 };
 
 export const getVideoDetails = async (id: string): Promise<Video | undefined> => {
-  const response: VideoDetailResponse | null = await fetchFromAPI('/api/get_video_details', {
-    method: 'POST',
-    body: JSON.stringify({ tweet_id: id })
-  });
+  const response: VideoDetailResponse | null = await fetchFromAPI('vd', { tweet_id: id });
   if (!response) return undefined;
   return transformVideo(response);
 };
 
 export const getSimilarVideos = async (id: string, limit: number = 6): Promise<Video[]> => {
-    const response: VideoDetailResponse | null = await fetchFromAPI('/api/get_video_details', {
-        method: 'POST',
-        body: JSON.stringify({
-            tweet_id: String(id),
-            limit: String(limit),
-            skip_main_video: String(true)
-        })
-    });
-    if (!response || !response.reactions) return [];
-    return response.reactions.map(transformVideo);
+    const response: { videos: any[] } | null = await fetchFromAPI('sv', { tweet_id: id, limit });
+    if (!response || !response.videos) return [];
+    return response.videos.map(transformVideo);
 };
 
 
 export const getTags = async (): Promise<Tag[]> => {
-  const response: SuggestionResponse | null = await fetchFromAPI('/api/suggestions', {
-    method: 'POST',
-    body: JSON.stringify({}) // Empty body as per OpenAPI spec
-  });
+  const response: SuggestionResponse | null = await fetchFromAPI('sg', {});
   if (!response) return [];
 
   const categorizedTags: { name: string, category: string }[] = [];
@@ -154,9 +150,6 @@ export const logUserActivity = async (activity: any) => {
 };
 
 export const getDownloadLink = async (tweetId: string): Promise<string | null> => {
-  const response = await fetchFromAPI('/api/get_download_link', {
-    method: 'POST',
-    body: JSON.stringify({ tweet_id: tweetId })
-  });
+  const response = await fetchFromAPI('dl', { tweet_id: tweetId });
   return response?.download_link || null;
 }

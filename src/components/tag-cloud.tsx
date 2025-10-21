@@ -1,20 +1,11 @@
 'use client';
-import { getTags } from "@/lib/api";
+import { getTagsAction } from "@/app/actions";
 import { Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
-
-const categoryEmojis: Record<string, string> = {
-    sport: '⚽',
-    music: '🎶',
-    animal: '🐾',
-    people: '👨‍👩‍👧‍👦',
-    program: '🎬',
-    tags: '🏷️',
-    default: '✨'
-};
+import { CATEGORY_EMOJIS } from "@/lib/constants";
 
 
 export function TagCloud() {
@@ -22,7 +13,7 @@ export function TagCloud() {
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        getTags().then(data => {
+        getTagsAction().then((data: Tag[]) => {
             setTags(data);
             setIsLoading(false);
         });
@@ -64,7 +55,7 @@ export function TagCloud() {
                         className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70 hover:text-primary transition-colors duration-300"
                         style={{ fontSize: getFontSize(tag.count, maxCount) }}
                     >
-                        {categoryEmojis[tag.category] || categoryEmojis.default} #{tag.name}
+                        {CATEGORY_EMOJIS[tag.category] || CATEGORY_EMOJIS.default} #{tag.name}
                     </Link>
                 ))}
             </div>

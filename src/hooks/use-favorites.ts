@@ -5,7 +5,17 @@ import { useState, useEffect, useCallback } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import type { Video } from '@/lib/types';
 import { useAuth } from '@/context/auth-provider';
-import { getVideoDetails } from '@/lib/api';
+import { getVideoDetailsAction } from '@/app/actions';
+import { db } from '@/lib/firebase';
+import { 
+    doc, 
+    getDoc, 
+    setDoc, 
+    updateDoc, 
+    arrayUnion, 
+    arrayRemove,
+    onSnapshot 
+} from 'firebase/firestore';
 
 const getFavoritesFromStorage = (userId: string | undefined): string[] => {
     if (typeof window === 'undefined' || !userId) return [];
@@ -13,9 +23,20 @@ const getFavoritesFromStorage = (userId: string | undefined): string[] => {
     return favorites ? JSON.parse(favorites) : [];
 };
 
-const setFavoritesInStorage = (userId: string | undefined, favorites: string[]) => {
-    if (typeof window === 'undefined' || !userId) return;
-    localStorage.setItem(`favorites_${userId}`, JSON.stringify(favorites));
+const migrateFavoritesToFirestore = async (userId: string, favorites: string[]) => {
+    try {
+        const userFavoritesRef = doc(db, 'favorites', userId);
+        await setDoc(userFavoritesRef, {
+            videoIds: favorites,
+            updatedAt: new Date().toISOString()
+        });
+        // Clear localStorage after successful migration
+        if (typeof window !== 'undefined') {
+            localStorage.removeItem(`favorites_${userId}`);
+        }
+    } catch (error) {
+        console.error('Error migrating favorites to Firestore:', error);
+    }
 };
 
 export const useFavorites = () => {
@@ -24,7 +45,44 @@ export const useFavorites = () => {
   const { toast } = useToast();
 
   useEffect(() => {
-    setFavoriteIds(getFavoritesFromStorage(user?.uid));
+    if (!user?.uid) {
+        setFavoriteIds([]);
+        return;
+    }
+
+    // Check for localStorage favorites and migrate them
+    const localFavorites = getFavoritesFromStorage(user.uid);
+    if (localFavorites.length > 0) {
+        migrateFavoritesToFirestore(user.uid, localFavorites);
+    }
+
+    // Set up real-time listener for Firestore favorites
+    const userFavoritesRef = doc(db, 'favorites', user.uid);
+    
+    const unsubscribe = onSnapshot(
+        userFavoritesRef, 
+        (docSnapshot) => {
+            if (docSnapshot.exists()) {
+                const data = docSnapshot.data();
+                setFavoriteIds(data.videoIds || []);
+            } else {
+                // Document doesn't exist yet, initialize with empty array
+                setFavoriteIds([]);
+                // Optionally create the document
+                setDoc(userFavoritesRef, {
+                    videoIds: [],
+                    updatedAt: new Date().toISOString()
+                }).catch(error => console.error('Error creating favorites document:', error));
+            }
+        },
+        (error) => {
+            console.error('Error listening to favorites:', error);
+            // Fallback to empty array on error
+            setFavoriteIds([]);
+        }
+    );
+
+    return () => unsubscribe();
   }, [user]);
 
   const isFavorite = useCallback(
@@ -32,7 +90,7 @@ export const useFavorites = () => {
     [favoriteIds]
   );
 
-  const toggleFavorite = (video: Video) => {
+  const toggleFavorite = async (video: Video) => {
     if (!user) {
         toast({
             title: "Login Required",
@@ -42,28 +100,62 @@ export const useFavorites = () => {
         return;
     }
 
-    const currentFavorites = getFavoritesFromStorage(user.uid);
-    const isCurrentlyFavorite = currentFavorites.includes(video.id);
+    const isCurrentlyFavorite = favoriteIds.includes(video.id);
+    const userFavoritesRef = doc(db, 'favorites', user.uid);
 
     // Optimistic UI update
     const newFavorites = isCurrentlyFavorite
-      ? currentFavorites.filter((id) => id !== video.id)
-      : [...currentFavorites, video.id];
+      ? favoriteIds.filter((id) => id !== video.id)
+      : [...favoriteIds, video.id];
     
     setFavoriteIds(newFavorites);
-    setFavoritesInStorage(user.uid, newFavorites);
-    
-    toast({
-        title: isCurrentlyFavorite ? "Removed from Favorites" : "Added to Favorites",
-        description: `"${video.title}" has been ${isCurrentlyFavorite ? 'removed from' : 'added to'} your favorites.`,
-    });
+
+    try {
+        // Check if document exists first
+        const docSnap = await getDoc(userFavoritesRef);
+        
+        if (!docSnap.exists()) {
+            // Create new document
+            await setDoc(userFavoritesRef, {
+                videoIds: [video.id],
+                updatedAt: new Date().toISOString()
+            });
+        } else {
+            // Update existing document
+            if (isCurrentlyFavorite) {
+                await updateDoc(userFavoritesRef, {
+                    videoIds: arrayRemove(video.id),
+                    updatedAt: new Date().toISOString()
+                });
+            } else {
+                await updateDoc(userFavoritesRef, {
+                    videoIds: arrayUnion(video.id),
+                    updatedAt: new Date().toISOString()
+                });
+            }
+        }
+        
+        toast({
+            title: isCurrentlyFavorite ? "Removed from Favorites" : "Added to Favorites",
+            description: `"${video.title}" has been ${isCurrentlyFavorite ? 'removed from' : 'added to'} your favorites.`,
+        });
+    } catch (error) {
+        console.error('Error updating favorites:', error);
+        // Revert optimistic update on error
+        setFavoriteIds(favoriteIds);
+        toast({
+            title: "Error",
+            description: "Failed to update favorites. Please try again.",
+            variant: "destructive",
+        });
+    }
   };
 
   const getFavoriteVideos = useCallback(async () => {
     if (!user) return [];
     
     const allFavs = await Promise.all(
-        favoriteIds.map(id => getVideoDetails(id))
+        favoriteIds.map(id => getVideoDetailsAction(id))
     );
     return allFavs.filter(Boolean) as Video[];
   }, [user, favoriteIds]);

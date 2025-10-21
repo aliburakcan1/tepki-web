@@ -1,4 +1,4 @@
-# **App Name**: Xplorer
+# **App Name**: Tepki
 
 ## Core Features:
 

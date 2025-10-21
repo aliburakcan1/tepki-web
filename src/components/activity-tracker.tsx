@@ -3,10 +3,10 @@
 import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getCookie, setCookie } from '@/lib/utils';
-import { logUserActivity } from '@/lib/api';
+import { logUserActivityAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-provider';
 
-const USER_ID_COOKIE = 'xplorer_user_id';
+const USER_ID_COOKIE = 'tepki_user_id';
 
 export function ActivityTracker() {
   const pathname = usePathname();
@@ -33,7 +33,7 @@ export function ActivityTracker() {
       timestamp: new Date().toISOString(),
     };
 
-    logUserActivity(activity);
+    logUserActivityAction(activity);
 
   }, [pathname, searchParams, user]);
 

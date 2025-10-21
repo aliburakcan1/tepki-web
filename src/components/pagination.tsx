@@ -3,11 +3,13 @@
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { Button } from "./ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLanguage } from "@/context/language-provider";
 
 export function Pagination({ hasMore, currentPage }: { hasMore: boolean; currentPage: number; }) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
+    const { t } = useLanguage();
 
     const handlePageChange = (newPage: number) => {
         const params = new URLSearchParams(searchParams);
@@ -23,15 +25,15 @@ export function Pagination({ hasMore, currentPage }: { hasMore: boolean; current
                 variant="outline"
             >
                 <ChevronLeft className="mr-2 h-4 w-4" />
-                Previous
+                {t.pagination.previous}
             </Button>
-            <span className="font-medium">Page {currentPage}</span>
+            <span className="font-medium">{t.pagination.page} {currentPage}</span>
             <Button
                  onClick={() => handlePageChange(currentPage + 1)} 
                  disabled={!hasMore}
                  variant="outline"
             >
-                Next
+                {t.pagination.next}
                 <ChevronRight className="ml-2 h-4 w-4" />
             </Button>
         </div>

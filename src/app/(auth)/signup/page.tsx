@@ -15,22 +15,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/context/auth-provider";
+import { useLanguage } from "@/context/language-provider";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { useToast } from "@/components/ui/use-toast";
-
-const formSchema = z.object({
-  nickname: z.string().min(2, { message: "Nickname must be at least 2 characters." }),
-  email: z.string().email({ message: "Invalid email address." }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
-});
+import { useToast } from "@/hooks/use-toast";
 
 export default function SignupPage() {
     const { signUp } = useAuth();
+    const { t } = useLanguage();
     const router = useRouter();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+
+    const formSchema = z.object({
+        nickname: z.string().min(2, { message: t.signup.nicknameMin }),
+        email: z.string().email({ message: t.signup.invalidEmail }),
+        password: z.string().min(6, { message: t.signup.passwordMin }),
+    });
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -48,8 +50,8 @@ export default function SignupPage() {
             router.push('/');
         } catch (error) {
              toast({
-                title: "Sign Up Failed",
-                description: "This email might already be in use.",
+                title: t.signup.signupFailed,
+                description: t.signup.signupFailedDesc,
                 variant: "destructive"
             })
             console.error(error);
@@ -61,8 +63,8 @@ export default function SignupPage() {
     return (
         <Card className="w-full max-w-sm">
             <CardHeader>
-                <CardTitle className="text-2xl font-headline">Sign Up</CardTitle>
-                <CardDescription>Create an account to save your favorite videos.</CardDescription>
+                <CardTitle className="text-2xl font-headline">{t.signup.title}</CardTitle>
+                <CardDescription>{t.signup.subtitle}</CardDescription>
             </CardHeader>
             <CardContent>
                 <Form {...form}>
@@ -72,9 +74,9 @@ export default function SignupPage() {
                             name="nickname"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Nickname</FormLabel>
+                                    <FormLabel>{t.signup.nickname}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Your cool name" {...field} />
+                                        <Input placeholder={t.signup.nicknamePlaceholder} {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -85,9 +87,9 @@ export default function SignupPage() {
                             name="email"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Email</FormLabel>
+                                    <FormLabel>{t.signup.email}</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="m@example.com" {...field} />
+                                        <Input placeholder={t.signup.emailPlaceholder} {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -98,7 +100,7 @@ export default function SignupPage() {
                             name="password"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Password</FormLabel>
+                                    <FormLabel>{t.signup.password}</FormLabel>
                                     <FormControl>
                                         <Input type="password" {...field} />
                                     </FormControl>
@@ -107,14 +109,14 @@ export default function SignupPage() {
                             )}
                         />
                         <Button type="submit" className="w-full" disabled={isLoading}>
-                            {isLoading ? 'Creating Account...' : 'Create Account'}
+                            {isLoading ? t.signup.creatingAccount : t.signup.createAccountButton}
                         </Button>
                     </form>
                 </Form>
                 <div className="mt-4 text-center text-sm">
-                    Already have an account?{' '}
+                    {t.signup.haveAccount}{' '}
                     <Link href="/login" className="underline text-primary hover:text-primary/80">
-                        Log in
+                        {t.signup.loginLink}
                     </Link>
                 </div>
             </CardContent>

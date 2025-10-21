@@ -2,14 +2,17 @@
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search } from "lucide-react";
+import { Search, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, useTransition } from "react";
+import { useLanguage } from "@/context/language-provider";
 
 export function SearchHandler() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const { t } = useLanguage();
     const [query, setQuery] = useState(searchParams.get('query') || '');
+    const [isPending, startTransition] = useTransition();
 
     useEffect(() => {
         setQuery(searchParams.get('query') || '');
@@ -17,25 +20,32 @@ export function SearchHandler() {
 
     const handleSearch = (e: FormEvent) => {
         e.preventDefault();
-        if (query) {
-            router.push(`/?query=${encodeURIComponent(query)}`);
-        } else {
-            router.push('/');
-        }
+        startTransition(() => {
+            if (query) {
+                router.push(`/?query=${encodeURIComponent(query)}`);
+            } else {
+                router.push('/');
+            }
+        });
     };
 
     return (
         <form onSubmit={handleSearch} className="w-full max-w-2xl flex items-center space-x-2">
             <Input
                 type="search"
-                placeholder="Search for videos by title or #tag..."
+                placeholder={t.search.placeholder}
                 className="flex-1 text-lg p-6 bg-card"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                disabled={isPending}
             />
-            <Button type="submit" size="lg" className="p-6">
-                <Search className="h-6 w-6" />
-                <span className="sr-only">Search</span>
+            <Button type="submit" size="lg" className="p-6" disabled={isPending}>
+                {isPending ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                ) : (
+                    <Search className="h-6 w-6" />
+                )}
+                <span className="sr-only">{t.search.search}</span>
             </Button>
         </form>
     );

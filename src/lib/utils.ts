@@ -27,3 +27,34 @@ export function getCookie(name:string): string | null {
   }
   return null;
 }
+
+export function slugify(text: string): string {
+  const turkishCharMap: Record<string, string> = {
+    'ç': 'c', 'Ç': 'C',
+    'ğ': 'g', 'Ğ': 'G',
+    'ı': 'i', 'İ': 'I',
+    'ö': 'o', 'Ö': 'O',
+    'ş': 's', 'Ş': 'S',
+    'ü': 'u', 'Ü': 'U',
+  };
+
+  return text
+    .split('')
+    .map(char => turkishCharMap[char] || char)
+    .join('')
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function createVideoSlug(title: string, tweetId: string): string {
+  const slug = slugify(title);
+  return `${slug}-${tweetId}`;
+}
+
+export function extractTweetIdFromSlug(slug: string): string {
+  const parts = slug.split('-');
+  return parts[parts.length - 1];
+}

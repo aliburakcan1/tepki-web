@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/context/auth-provider';
+import { LanguageProvider } from '@/context/language-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { ActivityTracker } from '@/components/activity-tracker';
 import Script from 'next/script';
 
 export const metadata: Metadata = {
-  title: 'Xplorer',
+  title: 'Tepki',
   description: 'Explore and discover videos.',
 };
 
@@ -25,9 +26,11 @@ export default function RootLayout({
       </head>
       <body className={cn('font-body antialiased min-h-screen flex flex-col')}>
         <AuthProvider>
-          <ActivityTracker />
-          {children}
-          <Toaster />
+          <LanguageProvider>
+            <ActivityTracker />
+            {children}
+            <Toaster />
+          </LanguageProvider>
         </AuthProvider>
         <Script src="https://platform.twitter.com/widgets.js" strategy="afterInteractive" />
       </body>

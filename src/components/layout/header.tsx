@@ -13,19 +13,21 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/context/auth-provider"
+import { useLanguage } from "@/context/language-provider"
 import { cn } from "@/lib/utils"
 import { Logo } from "../logo"
-import { Film, LogOut, Star, UserCircle } from "lucide-react"
-
-const navLinks = [
-    { href: "/popular", label: "Popular" },
-    { href: "/last-added", label: "Last Added" },
-    { href: "/random", label: "Random" },
-]
+import { LogOut, Star } from "lucide-react"
 
 export function Header() {
     const { user, logOut } = useAuth();
+    const { t, language, setLanguage } = useLanguage();
     const pathname = usePathname();
+
+    const navLinks = [
+        { href: "/popular", label: t.header.popular },
+        { href: "/last-added", label: t.header.lastAdded },
+        { href: "/random", label: t.header.random },
+    ];
 
     return (
         <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -52,12 +54,28 @@ export function Header() {
                                 pathname === "/favorites" ? "text-primary" : "text-foreground/60"
                             )}
                         >
-                            Favorites
+                            {t.header.favorites}
                         </Link>
                     )}
                 </nav>
 
                 <div className="flex flex-1 items-center justify-end space-x-2">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-xl">
+                                {language === 'tr' ? '🇹🇷' : '🇬🇧'}
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setLanguage('tr')} className={language === 'tr' ? 'bg-accent' : ''}>
+                                🇹🇷 Türkçe
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setLanguage('en')} className={language === 'en' ? 'bg-accent' : ''}>
+                                🇬🇧 English
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    
                     {user ? (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -77,22 +95,22 @@ export function Header() {
                                 </DropdownMenuLabel>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem asChild>
-                                    <Link href="/favorites"><Star className="mr-2 h-4 w-4" /><span>Favorites</span></Link>
+                                    <Link href="/favorites"><Star className="mr-2 h-4 w-4" /><span>{t.header.favorites}</span></Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={logOut}>
                                     <LogOut className="mr-2 h-4 w-4" />
-                                    <span>Log out</span>
+                                    <span>{t.header.logOut}</span>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     ) : (
                         <nav className="space-x-2">
                            <Button asChild variant="ghost">
-                               <Link href="/login">Log In</Link>
+                               <Link href="/login">{t.header.logIn}</Link>
                            </Button>
                            <Button asChild>
-                               <Link href="/signup">Sign Up</Link>
+                               <Link href="/signup">{t.header.signUp}</Link>
                            </Button>
                         </nav>
                     )}
