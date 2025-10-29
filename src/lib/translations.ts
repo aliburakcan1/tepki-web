@@ -16,7 +16,7 @@ export const translations = {
     home: {
       title: 'Tepki',
       subtitle: 'Bir içerik evreni keşfedin 🪐. Belirli videolar arayın veya yolculuğunuza başlamak için aşağıdaki etiket bulutunu kullanın.',
-      resultsFor: 'sonuçları',
+      resultsFor: 'Sonuçlar:',
       searchingFor: 'aranıyor',
       loadingVideos: 'Videolar yükleniyor...',
       pleaseWait: 'İçeriği getirirken lütfen bekleyin',

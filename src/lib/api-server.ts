@@ -151,7 +151,6 @@ export const getTags = async (): Promise<Tag[]> => {
 
 export const logUserActivity = async (activity: any) => {
   // Mock implementation
-  console.log('User activity logged:', activity);
   return Promise.resolve({ success: true });
 };
 
