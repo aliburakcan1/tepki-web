@@ -6,11 +6,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
+import { useActivityLogger } from "@/hooks/use-activity-logger";
 
 
 export function TagCloud() {
     const [tags, setTags] = useState<Tag[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { logClick } = useActivityLogger();
 
     useEffect(() => {
         getTagsAction().then((data: Tag[]) => {
@@ -40,6 +42,14 @@ export function TagCloud() {
     }
 
     const maxCount = Math.max(...tags.map(t => t.count), 0);
+    
+    const handleTagClick = (tagName: string, category: string) => {
+        logClick('tag_click', undefined, {
+            tag: tagName,
+            category,
+            source: 'tag_cloud'
+        });
+    };
 
     return (
         <div className="relative w-full overflow-hidden py-4 my-8 bg-card border-y">
@@ -54,6 +64,7 @@ export function TagCloud() {
                         href={`/?query=${tag.name}`}
                         className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70 hover:text-primary transition-colors duration-300"
                         style={{ fontSize: getFontSize(tag.count, maxCount) }}
+                        onClick={() => handleTagClick(tag.name, tag.category)}
                     >
                         {CATEGORY_EMOJIS[tag.category] || CATEGORY_EMOJIS.default} #{tag.name}
                     </Link>

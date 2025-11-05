@@ -48,3 +48,31 @@ export interface SuggestionResponse {
 export interface VideoDetailResponse extends Video {
   reactions?: Video[];
 }
+
+export interface ClickEventMetadata {
+  position?: number;
+  source?: string;
+  [key: string]: any;
+}
+
+export interface ClickEventPayload {
+  event_type: string;
+  tweet_id?: string;
+  session_id: string;
+  page: string;
+  query?: string;
+  metadata?: ClickEventMetadata;
+  timestamp?: string;
+}
+
+export type ClickEventType = 
+  | 'video_click' 
+  | 'video_card_click'
+  | 'favorite_click'
+  | 'share_click'
+  | 'download_click'
+  | 'info_click'
+  | 'search_submit'
+  | 'tag_click'
+  | 'navigation_click'
+  | 'page_view';

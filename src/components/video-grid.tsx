@@ -35,7 +35,7 @@ export function VideoGrid({ videos, isLoading }: { videos: Video[], isLoading?: 
                     className="animate-in fade-in-0 slide-in-from-bottom-4"
                     style={{ animationDelay: `${i * 50}ms`, animationDuration: '500ms' }}
                 >
-                    <VideoCard video={video} />
+                    <VideoCard video={video} position={i} />
                 </div>
             ))}
         </div>

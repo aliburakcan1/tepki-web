@@ -6,6 +6,7 @@ import type { Video } from "@/lib/types";
 import { getPopularVideosAction } from "@/app/actions";
 import { useState, useTransition } from "react";
 import { useLanguage } from "@/context/language-provider";
+import { useActivityLogger } from "@/hooks/use-activity-logger";
 
 type Filter = 'daily' | 'weekly' | 'monthly';
 
@@ -14,6 +15,7 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
     const [activeFilter, setActiveFilter] = useState<Filter>('weekly');
     const [isPending, startTransition] = useTransition();
     const { t } = useLanguage();
+    const { logClick } = useActivityLogger();
 
     const filters: { value: Filter, label: string, days: number }[] = [
         { value: 'daily', label: t.popular.daily, days: 1 },
@@ -23,8 +25,19 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
 
     const handleFilterChange = (filter: Filter) => {
         setActiveFilter(filter);
+        
+        // Log the filter change
+        const selectedFilter = filters.find(f => f.value === filter);
+        if (selectedFilter) {
+            logClick('navigation_click', undefined, {
+                filter_type: filter,
+                filter_days: selectedFilter.days,
+                source: 'popular_page',
+                action: 'filter_change'
+            });
+        }
+        
         startTransition(async () => {
-            const selectedFilter = filters.find(f => f.value === filter);
             if (selectedFilter) {
                 const newVideos = await getPopularVideosAction(selectedFilter.days);
                 setVideos(newVideos);

@@ -5,8 +5,10 @@ import {
   getPopularVideos, 
   getVideoDetails,
   getTags,
-  logUserActivity
+  logUserActivity,
+  logClick
 } from '@/lib/api-server';
+import type { ClickEventPayload } from '@/lib/types';
 
 export async function getPopularVideosAction(days: number, limit: number = 12) {
   return await getPopularVideos(days, limit);
@@ -26,4 +28,8 @@ export async function getTagsAction() {
 
 export async function logUserActivityAction(activity: any) {
   return await logUserActivity(activity);
+}
+
+export async function logClickAction(payload: ClickEventPayload) {
+  return await logClick(payload);
 }

@@ -24,12 +24,14 @@ import {
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useEffect, useState } from "react";
 import { getDownloadLinkAction, getVideoDetailsAction } from "@/app/actions";
+import { useActivityLogger } from "@/hooks/use-activity-logger";
 
 
-export function VideoCard({ video }: { video: Video }) {
+export function VideoCard({ video, position }: { video: Video, position?: number }) {
     const { isFavorite, toggleFavorite } = useFavorites();
     const { toast } = useToast();
     const { t } = useLanguage();
+    const { logClick } = useActivityLogger();
     const [fullVideoDetails, setFullVideoDetails] = useState<Video | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
@@ -39,6 +41,10 @@ export function VideoCard({ video }: { video: Video }) {
     }, [video.tweet_id]);
 
     const handleShare = () => {
+        logClick('share_click', video.tweet_id, { 
+            source: 'video_card',
+            position
+        });
         const videoUrl = `${window.location.origin}/video/${createVideoSlug(video.title, video.tweet_id)}`;
         navigator.clipboard.writeText(videoUrl);
         toast({
@@ -48,6 +54,10 @@ export function VideoCard({ video }: { video: Video }) {
     };
 
     const handleDownload = async () => {
+        logClick('download_click', video.tweet_id, { 
+            source: 'video_card',
+            position
+        });
         toast({
             title: t.videoCard.generatingDownload,
             description: t.videoCard.pleaseWait,
@@ -69,6 +79,10 @@ export function VideoCard({ video }: { video: Video }) {
     }
 
     const handleInfoClick = async () => {
+        logClick('info_click', video.tweet_id, { 
+            source: 'video_card',
+            position
+        });
         if (!fullVideoDetails && !isLoadingDetails) {
             setIsLoadingDetails(true);
             const details = await getVideoDetailsAction(video.tweet_id);
@@ -80,6 +94,22 @@ export function VideoCard({ video }: { video: Video }) {
     }
 
     const displayVideo = fullVideoDetails || video;
+    
+    const handleFavoriteClick = () => {
+        logClick('favorite_click', video.tweet_id, { 
+            source: 'video_card',
+            action: isFavorite(video.id) ? 'remove' : 'add',
+            position
+        });
+        toggleFavorite(video);
+    };
+
+    const handleVideoCardClick = () => {
+        logClick('video_card_click', video.tweet_id, { 
+            source: 'video_card',
+            position
+        });
+    };
 
     return (
         <Card className="w-full overflow-hidden flex flex-col transition-all duration-300 hover:shadow-lg hover:border-primary/50">
@@ -87,7 +117,7 @@ export function VideoCard({ video }: { video: Video }) {
                 <TwitterVideoEmbedMemo tweetId={video.tweet_id} />
             </CardContent>
             <CardHeader className="p-4 flex-grow">
-                 <Link href={`/video/${createVideoSlug(video.title, video.tweet_id)}`}>
+                 <Link href={`/video/${createVideoSlug(video.title, video.tweet_id)}`} onClick={handleVideoCardClick}>
                     <CardTitle className="font-headline text-lg hover:text-primary transition-colors">{video.title}</CardTitle>
                  </Link>
             </CardHeader>
@@ -97,7 +127,7 @@ export function VideoCard({ video }: { video: Video }) {
                         variant="ghost"
                         size="icon"
                         className={cn("text-muted-foreground", isFavorite(video.id) && "text-primary hover:text-primary")}
-                        onClick={() => toggleFavorite(video)}
+                        onClick={handleFavoriteClick}
                         aria-label={isFavorite(video.id) ? t.videoCard.removeFromFavorites : t.videoCard.addToFavorites}
                     >
                         <Heart className={cn(isFavorite(video.id) && "fill-current")} />

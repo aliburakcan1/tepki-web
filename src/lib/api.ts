@@ -4,7 +4,7 @@
 
 
 import { getCookie } from './utils';
-import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse } from './types';
+import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
 const USER_ID_COOKIE = 'tepki_user_id';
 
@@ -151,4 +151,27 @@ export const logUserActivity = async (activity: any) => {
 export const getDownloadLink = async (tweetId: string): Promise<string | null> => {
   const response = await fetchFromAPI('dl', { tweet_id: tweetId });
   return response?.download_link || null;
+}
+
+export const logClick = async (payload: ClickEventPayload): Promise<{ success: boolean }> => {
+  try {
+    const response = await fetch('/api/log/click', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    
+    if (!response.ok) {
+      console.error('Failed to log click:', response.status);
+      return { success: false };
+    }
+    
+    const data = await response.json();
+    return { success: data.success ?? true };
+  } catch (error) {
+    console.error('Error logging click:', error);
+    return { success: false };
+  }
 }

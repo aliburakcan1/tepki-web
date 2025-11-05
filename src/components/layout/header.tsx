@@ -17,10 +17,12 @@ import { useLanguage } from "@/context/language-provider"
 import { cn } from "@/lib/utils"
 import { Logo } from "../logo"
 import { LogOut, Star } from "lucide-react"
+import { useActivityLogger } from "@/hooks/use-activity-logger"
 
 export function Header() {
     const { user, logOut } = useAuth();
     const { t, language, setLanguage } = useLanguage();
+    const { logClick } = useActivityLogger();
     const pathname = usePathname();
 
     const navLinks = [
@@ -28,6 +30,13 @@ export function Header() {
         { href: "/last-added", label: t.header.lastAdded },
         { href: "/random", label: t.header.random },
     ];
+    
+    const handleNavClick = (label: string) => {
+        logClick('navigation_click', undefined, {
+            destination: label,
+            source: 'header'
+        });
+    };
 
     return (
         <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -42,6 +51,7 @@ export function Header() {
                                 "transition-colors hover:text-primary",
                                 pathname === link.href ? "text-primary" : "text-foreground/60"
                             )}
+                            onClick={() => handleNavClick(link.label)}
                         >
                             {link.label}
                         </Link>
@@ -53,6 +63,7 @@ export function Header() {
                                 "transition-colors hover:text-primary",
                                 pathname === "/favorites" ? "text-primary" : "text-foreground/60"
                             )}
+                            onClick={() => handleNavClick(t.header.favorites)}
                         >
                             {t.header.favorites}
                         </Link>
@@ -95,7 +106,7 @@ export function Header() {
                                 </DropdownMenuLabel>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem asChild>
-                                    <Link href="/favorites"><Star className="mr-2 h-4 w-4" /><span>{t.header.favorites}</span></Link>
+                                    <Link href="/favorites" onClick={() => handleNavClick(t.header.favorites)}><Star className="mr-2 h-4 w-4" /><span>{t.header.favorites}</span></Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={logOut}>
@@ -107,10 +118,10 @@ export function Header() {
                     ) : (
                         <nav className="space-x-2">
                            <Button asChild variant="ghost">
-                               <Link href="/login">{t.header.logIn}</Link>
+                               <Link href="/login" onClick={() => handleNavClick('login')}>{t.header.logIn}</Link>
                            </Button>
                            <Button asChild>
-                               <Link href="/signup">{t.header.signUp}</Link>
+                               <Link href="/signup" onClick={() => handleNavClick('signup')}>{t.header.signUp}</Link>
                            </Button>
                         </nav>
                     )}

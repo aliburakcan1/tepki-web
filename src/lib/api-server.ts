@@ -2,7 +2,7 @@
 // This is used by Server Actions and Server Components
 
 import { cookies } from 'next/headers';
-import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse } from './types';
+import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 const USER_ID_COOKIE = 'tepki_user_id';
@@ -160,4 +160,18 @@ export const getDownloadLink = async (tweetId: string): Promise<string | null> =
     body: JSON.stringify({ tweet_id: tweetId })
   });
   return response?.download_link || null;
+}
+
+export const logClick = async (payload: ClickEventPayload): Promise<{ success: boolean }> => {
+  try {
+    const response = await fetchFromBackend('/log/click', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    
+    return { success: response !== null };
+  } catch (error) {
+    console.error('Error logging click:', error);
+    return { success: false };
+  }
 }

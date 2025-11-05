@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getCookie, setCookie } from '@/lib/utils';
-import { logUserActivityAction } from '@/app/actions';
+import { logUserActivityAction, logClickAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-provider';
 
 const USER_ID_COOKIE = 'tepki_user_id';
@@ -58,6 +58,15 @@ export function ActivityTracker() {
     };
 
     logUserActivityAction(activity);
+    
+    // Also log as a page view click event
+    logClickAction({
+      event_type: 'page_view',
+      session_id: sessionId,
+      page: pathname,
+      query: searchParams.get('q') || searchParams.get('query') || undefined,
+      timestamp: new Date().toISOString(),
+    });
 
   }, [pathname, searchParams, user]);
 

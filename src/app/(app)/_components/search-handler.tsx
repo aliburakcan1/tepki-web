@@ -6,11 +6,13 @@ import { Search, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useState, useTransition } from "react";
 import { useLanguage } from "@/context/language-provider";
+import { useActivityLogger } from "@/hooks/use-activity-logger";
 
 export function SearchHandler() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { t } = useLanguage();
+    const { logClick } = useActivityLogger();
     const [query, setQuery] = useState(searchParams.get('query') || '');
     const [isPending, startTransition] = useTransition();
 
@@ -20,6 +22,14 @@ export function SearchHandler() {
 
     const handleSearch = (e: FormEvent) => {
         e.preventDefault();
+        
+        if (query) {
+            logClick('search_submit', undefined, { 
+                query,
+                source: 'search_bar'
+            });
+        }
+        
         startTransition(() => {
             if (query) {
                 router.push(`/?query=${encodeURIComponent(query)}`);

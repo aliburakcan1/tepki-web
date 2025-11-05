@@ -7,9 +7,18 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import type { Video } from "@/lib/types";
+import { useActivityLogger } from "@/hooks/use-activity-logger";
 
 export function VideoDetailContent({ video, children }: { video: Video; children: ReactNode }) {
     const { t } = useLanguage();
+    const { logClick } = useActivityLogger();
+    
+    const handleTagClick = (tag: string) => {
+        logClick('tag_click', video.tweet_id, {
+            tag,
+            source: 'video_detail'
+        });
+    };
 
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8">
@@ -51,7 +60,7 @@ export function VideoDetailContent({ video, children }: { video: Video; children
 
                     <div className="flex flex-wrap gap-2 mt-4">
                         {video.tags?.map(tag => (
-                            <Link href={`/?query=${tag}`} key={tag}>
+                            <Link href={`/?query=${tag}`} key={tag} onClick={() => handleTagClick(tag)}>
                                 <Badge variant="secondary" className="hover:bg-primary hover:text-primary-foreground transition-colors">#{tag}</Badge>
                             </Link>
                         ))}
