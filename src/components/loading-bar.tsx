@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Progress } from './ui/progress';
 
@@ -9,25 +9,33 @@ export function LoadingBar() {
     const searchParams = useSearchParams();
     const [isLoading, setIsLoading] = useState(false);
     const [progress, setProgress] = useState(0);
+    const frameRef = useRef<number | null>(null);
+    const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     useEffect(() => {
-        setIsLoading(true);
-        setProgress(0);
+        frameRef.current = requestAnimationFrame(() => {
+            setIsLoading(true);
+            setProgress(0);
 
-        const timer1 = setTimeout(() => setProgress(30), 100);
-        const timer2 = setTimeout(() => setProgress(60), 300);
-        const timer3 = setTimeout(() => setProgress(80), 600);
-        
-        const timer4 = setTimeout(() => {
-            setProgress(100);
-            setTimeout(() => setIsLoading(false), 200);
-        }, 1000);
+            const timer1 = setTimeout(() => setProgress(30), 100);
+            const timer2 = setTimeout(() => setProgress(60), 300);
+            const timer3 = setTimeout(() => setProgress(80), 600);
+            const timer4 = setTimeout(() => {
+                setProgress(100);
+                const hideTimer = setTimeout(() => setIsLoading(false), 200);
+                timersRef.current.push(hideTimer);
+            }, 1000);
+
+            timersRef.current.push(timer1, timer2, timer3, timer4);
+        });
 
         return () => {
-            clearTimeout(timer1);
-            clearTimeout(timer2);
-            clearTimeout(timer3);
-            clearTimeout(timer4);
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current);
+                frameRef.current = null;
+            }
+            timersRef.current.forEach(clearTimeout);
+            timersRef.current = [];
         };
     }, [pathname, searchParams]);
 

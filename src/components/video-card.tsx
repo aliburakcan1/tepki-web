@@ -22,7 +22,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { CATEGORY_EMOJIS } from "@/lib/constants";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { getDownloadLinkAction, getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 
@@ -36,8 +36,10 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
     useEffect(() => {
-        setFullVideoDetails(null);
-        setIsLoadingDetails(false);
+        startTransition(() => {
+            setFullVideoDetails(null);
+            setIsLoadingDetails(false);
+        });
     }, [video.tweet_id]);
 
     const handleShare = () => {

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { startTransition, useState, useEffect, useCallback } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import type { Video } from '@/lib/types';
 import { useAuth } from '@/context/auth-provider';
@@ -40,50 +40,54 @@ const migrateFavoritesToFirestore = async (userId: string, favorites: string[]) 
 };
 
 export const useFavorites = () => {
-  const { user } = useAuth();
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const { toast } = useToast();
+    const { user } = useAuth();
+    const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+    const { toast } = useToast();
 
-  useEffect(() => {
-    if (!user?.uid) {
-        setFavoriteIds([]);
-        return;
-    }
-
-    // Check for localStorage favorites and migrate them
-    const localFavorites = getFavoritesFromStorage(user.uid);
-    if (localFavorites.length > 0) {
-        migrateFavoritesToFirestore(user.uid, localFavorites);
-    }
-
-    // Set up real-time listener for Firestore favorites
-    const userFavoritesRef = doc(db, 'favorites', user.uid);
-    
-    const unsubscribe = onSnapshot(
-        userFavoritesRef, 
-        (docSnapshot) => {
-            if (docSnapshot.exists()) {
-                const data = docSnapshot.data();
-                setFavoriteIds(data.videoIds || []);
-            } else {
-                // Document doesn't exist yet, initialize with empty array
-                setFavoriteIds([]);
-                // Optionally create the document
-                setDoc(userFavoritesRef, {
-                    videoIds: [],
-                    updatedAt: new Date().toISOString()
-                }).catch(error => console.error('Error creating favorites document:', error));
-            }
-        },
-        (error) => {
-            console.error('Error listening to favorites:', error);
-            // Fallback to empty array on error
-            setFavoriteIds([]);
+    useEffect(() => {
+        if (!user?.uid) {
+            Promise.resolve().then(() => {
+                startTransition(() => setFavoriteIds([]));
+            });
+            return;
         }
-    );
 
-    return () => unsubscribe();
-  }, [user]);
+        // Check for localStorage favorites and migrate them
+        const localFavorites = getFavoritesFromStorage(user.uid);
+        if (localFavorites.length > 0) {
+            migrateFavoritesToFirestore(user.uid, localFavorites);
+        }
+
+        // Set up real-time listener for Firestore favorites
+        const userFavoritesRef = doc(db, 'favorites', user.uid);
+
+        const unsubscribe = onSnapshot(
+            userFavoritesRef,
+            (docSnapshot) => {
+                if (docSnapshot.exists()) {
+                    const data = docSnapshot.data();
+                    setFavoriteIds(data.videoIds || []);
+                } else {
+                    // Document doesn't exist yet, initialize with empty array
+                    setFavoriteIds([]);
+                    // Optionally create the document
+                    setDoc(userFavoritesRef, {
+                        videoIds: [],
+                        updatedAt: new Date().toISOString(),
+                    }).catch((error) =>
+                        console.error('Error creating favorites document:', error)
+                    );
+                }
+            },
+            (error) => {
+                console.error('Error listening to favorites:', error);
+                // Fallback to empty array on error
+                setFavoriteIds([]);
+            }
+        );
+
+        return () => unsubscribe();
+    }, [user?.uid]);
 
   const isFavorite = useCallback(
     (videoId: string) => favoriteIds.includes(videoId),

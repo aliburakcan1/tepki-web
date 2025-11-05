@@ -13,12 +13,17 @@ export function SearchHandler() {
     const searchParams = useSearchParams();
     const { t } = useLanguage();
     const { logClick } = useActivityLogger();
-    const [query, setQuery] = useState(searchParams.get('query') || '');
+    const [query, setQuery] = useState(() => searchParams.get('query') || '');
     const [isPending, startTransition] = useTransition();
 
     useEffect(() => {
-        setQuery(searchParams.get('query') || '');
-    }, [searchParams]);
+        const paramsQuery = searchParams.get('query') || '';
+        if (paramsQuery !== query) {
+            startTransition(() => {
+                setQuery(paramsQuery);
+            });
+        }
+    }, [searchParams, query, startTransition]);
 
     const handleSearch = (e: FormEvent) => {
         e.preventDefault();

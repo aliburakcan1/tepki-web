@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { translations, Language } from '@/lib/translations';
 
 type TranslationObject = typeof translations['tr'];
@@ -14,14 +14,28 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('tr'); // Turkish as default
+  const resolveInitialLanguage = () => {
+    if (typeof window === 'undefined') {
+      return 'tr';
+    }
+    const stored = window.localStorage.getItem('language') as Language | null;
+    return stored === 'tr' || stored === 'en' ? stored : 'tr';
+  };
+
+  const [language, setLanguageState] = useState<Language>(resolveInitialLanguage); // Turkish as default
 
   useEffect(() => {
-    // Load saved language from localStorage
-    const savedLanguage = localStorage.getItem('language') as Language | null;
-    if (savedLanguage && (savedLanguage === 'tr' || savedLanguage === 'en')) {
-      setLanguageState(savedLanguage);
-    }
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'language') {
+        const newLanguage = event.newValue as Language | null;
+        if (newLanguage === 'tr' || newLanguage === 'en') {
+          setLanguageState(newLanguage);
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const setLanguage = (lang: Language) => {

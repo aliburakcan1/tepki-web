@@ -3,7 +3,7 @@ import { getTagsAction } from "@/app/actions";
 import { Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
@@ -29,12 +29,16 @@ export function TagCloud() {
         return `${size}rem`;
     };
 
+    const skeletonWidths = useMemo(() => (
+        Array.from({ length: 15 }, (_, i) => 60 + ((i * 37) % 80))
+    ), []);
+
     if (isLoading) {
         return (
             <div className="w-full overflow-hidden">
                 <div className="flex gap-4 p-4">
-                    {Array.from({ length: 15 }).map((_, i) => (
-                        <Skeleton key={i} className="h-8 rounded-full" style={{ width: `${Math.random() * 80 + 60}px`}} />
+                    {skeletonWidths.map((width, i) => (
+                        <Skeleton key={i} className="h-8 rounded-full" style={{ width: `${width}px`}} />
                     ))}
                 </div>
             </div>
