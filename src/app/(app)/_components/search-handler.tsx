@@ -18,12 +18,12 @@ export function SearchHandler() {
 
     useEffect(() => {
         const paramsQuery = searchParams.get('query') || '';
-        if (paramsQuery !== query) {
+        Promise.resolve().then(() => {
             startTransition(() => {
-                setQuery(paramsQuery);
+                setQuery((prev) => (prev === paramsQuery ? prev : paramsQuery));
             });
-        }
-    }, [searchParams, query, startTransition]);
+        });
+    }, [searchParams, startTransition]);
 
     const handleSearch = (e: FormEvent) => {
         e.preventDefault();
