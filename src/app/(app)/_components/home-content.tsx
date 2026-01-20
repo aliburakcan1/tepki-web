@@ -6,9 +6,12 @@ import { SearchHandler } from "./search-handler";
 import { useLanguage } from "@/context/language-provider";
 import { Loader2 } from "lucide-react";
 import { ReactNode } from "react";
+import { VideoGrid } from "@/components/video-grid";
+import { NavigationProvider, useNavigation } from "@/context/navigation-provider";
 
-export function HomeContent({ query, page, children }: { query: string; page: number; children: ReactNode }) {
+function HomeContentInner({ query, page, children }: { query: string; page: number; children: ReactNode }) {
     const { t } = useLanguage();
+    const { isPending } = useNavigation();
 
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8">
@@ -26,8 +29,24 @@ export function HomeContent({ query, page, children }: { query: string; page: nu
                         {t.home.resultsFor} &quot;{query}&quot;
                     </h2>
                 )}
-                {children}
+                {isPending ? (
+                    <div className="space-y-8 animate-in fade-in duration-300">
+                        <VideoGrid isLoading={true} videos={[]} />
+                    </div>
+                ) : (
+                    children
+                )}
             </section>
         </div>
+    );
+}
+
+export function HomeContent({ query, page, children }: { query: string; page: number; children: ReactNode }) {
+    return (
+        <NavigationProvider>
+            <HomeContentInner query={query} page={page}>
+                {children}
+            </HomeContentInner>
+        </NavigationProvider>
     );
 }

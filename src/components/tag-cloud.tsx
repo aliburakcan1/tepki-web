@@ -2,17 +2,20 @@
 import { getTagsAction } from "@/app/actions";
 import { Tag } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
+import { useNavigation } from "@/context/navigation-provider";
 
 
 export function TagCloud() {
     const [tags, setTags] = useState<Tag[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { logClick } = useActivityLogger();
+    const router = useRouter();
+    const { isPending, startTransition } = useNavigation();
 
     useEffect(() => {
         getTagsAction().then((data: Tag[]) => {
@@ -47,7 +50,14 @@ export function TagCloud() {
 
     const maxCount = Math.max(...tags.map(t => t.count), 0);
     
-    const handleTagClick = (tagName: string, category: string) => {
+    const handleTagClick = (e: React.MouseEvent, tagName: string, category: string) => {
+        e.preventDefault();
+        
+        // Navigate immediately with transition for loading state
+        startTransition(() => {
+            router.push(`/?query=${encodeURIComponent(tagName)}`);
+        });
+        
         // Fire and forget - don't block navigation
         logClick('tag_click', undefined, {
             tag: tagName,
@@ -64,15 +74,15 @@ export function TagCloud() {
                 style={{'--animation-duration': '20s'} as React.CSSProperties}
             >
                 {[...tags, ...tags].map((tag, index) => (
-                    <Link
+                    <button
                         key={`${tag.name}-${index}`}
-                        href={`/?query=${tag.name}`}
-                        className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70 hover:text-primary transition-colors duration-300"
+                        onClick={(e) => handleTagClick(e, tag.name, tag.category)}
+                        className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70 hover:text-primary transition-colors duration-300 cursor-pointer bg-transparent border-none p-0"
                         style={{ fontSize: getFontSize(tag.count, maxCount) }}
-                        onClick={() => handleTagClick(tag.name, tag.category)}
+                        disabled={isPending}
                     >
                         {CATEGORY_EMOJIS[tag.category] || CATEGORY_EMOJIS.default} #{tag.name}
-                    </Link>
+                    </button>
                 ))}
             </div>
         </div>

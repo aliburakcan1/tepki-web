@@ -4,9 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useState, useTransition } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
+import { useNavigation } from "@/context/navigation-provider";
 
 export function SearchHandler() {
     const router = useRouter();
@@ -14,7 +15,7 @@ export function SearchHandler() {
     const { t } = useLanguage();
     const { logClick } = useActivityLogger();
     const [query, setQuery] = useState(() => searchParams.get('query') || '');
-    const [isPending, startTransition] = useTransition();
+    const { isPending, startTransition } = useNavigation();
 
     useEffect(() => {
         const paramsQuery = searchParams.get('query') || '';

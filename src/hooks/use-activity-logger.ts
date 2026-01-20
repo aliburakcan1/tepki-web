@@ -3,7 +3,6 @@
 import { useCallback } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getCookie } from '@/lib/utils';
-import { logClickAction } from '@/app/actions';
 import type { ClickEventType, ClickEventMetadata } from '@/lib/types';
 
 const USER_ID_COOKIE = 'tepki_user_id';
@@ -37,7 +36,15 @@ export function useActivityLogger() {
     };
 
     // Fire and forget - don't block UI interactions
-    logClickAction(payload).catch((error) => {
+    // Use fetch with keepalive to ensure the request completes even if navigation happens
+    fetch('/api/log/click', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      keepalive: true, // Ensures request continues even after page unload
+    }).catch((error) => {
       console.error('Failed to log activity:', error);
     });
   }, [pathname, searchParams]);
