@@ -1,49 +1,127 @@
-import { TwitterVideoEmbedMemo, VideoSkeleton } from "@/components/twitter-video-embed";
-import { getSimilarVideos, getVideoDetails } from "@/lib/api-server";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Badge } from "@/components/ui/badge";
-import Link from "next/link";
-import { extractTweetIdFromSlug } from "@/lib/utils";
-import { CATEGORY_EMOJIS } from "@/lib/constants";
-import { VideoGrid } from "@/components/video-grid";
-import { VideoDetailContent } from "../../_components/video-detail-content";
+import { getVideoBySlug, getSimilarVideos } from "@/lib/api-server";
+import { notFound } from "next/navigation";
+import { VideoDetailHeader } from "./video-detail-header";
+import { VideoEmbed } from "./video-embed";
+import { SimilarVideos } from "./similar-videos";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Metadata } from "next";
+import type { Video } from "@/lib/types";
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+interface VideoPageProps {
+    params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({ params }: VideoPageProps): Promise<Metadata> {
     const { slug } = await params;
-    const tweetId = extractTweetIdFromSlug(slug);
-    const video = await getVideoDetails(tweetId);
+    const video = await getVideoBySlug(slug);
+
     if (!video) {
         return { title: "Video Not Found" };
     }
+
     return {
-        title: `${video.title} | Tepki`,
-        description: video.description,
+        title: video.title,
+        description: video.description || `Watch ${video.title} on Tepki`,
     };
 }
 
-async function SimilarVideos({ tweetId }: { tweetId: string }) {
-    const similarVideos = await getSimilarVideos(tweetId, 12);
-    if (!similarVideos || similarVideos.length === 0) {
-        return null;
-    }
-    return <VideoGrid videos={similarVideos} />;
+// Server component that fetches and renders the video embed
+async function VideoEmbedLoader({ slug }: { slug: string }) {
+    const video = await getVideoBySlug(slug);
+    if (!video) return null;
+    return <VideoEmbed video={video} />;
 }
 
-export default async function VideoPage({ params }: { params: Promise<{ slug: string }> }) {
-    const { slug } = await params;
-    const tweetId = extractTweetIdFromSlug(slug);
-    const video = await getVideoDetails(tweetId);
-    
+// Server component that fetches and renders similar videos
+async function SimilarVideosLoader({ slug }: { slug: string }) {
+    const video = await getVideoBySlug(slug);
+    if (!video) return null;
+    const similarVideos = await getSimilarVideos(video.tweet_id, 8);
+    return <SimilarVideos videos={similarVideos} />;
+}
+
+function VideoDetailHeaderSkeleton() {
+    return (
+        <>
+            <Skeleton className="h-9 w-3/4 mb-4" />
+            <div className="flex flex-wrap gap-2 mb-4">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-5 w-32" />
+            </div>
+            <div className="flex flex-wrap gap-2 mb-4">
+                <Skeleton className="h-6 w-16 rounded-full" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+                <Skeleton className="h-6 w-14 rounded-full" />
+            </div>
+        </>
+    );
+}
+
+function VideoEmbedSkeleton() {
+    return (
+        <div className="rounded-lg border bg-card overflow-hidden">
+            <Skeleton className="aspect-video w-full" />
+            <div className="p-4 flex justify-between items-center">
+                <Skeleton className="h-10 w-10 rounded-md" />
+                <div className="flex gap-2">
+                    <Skeleton className="h-10 w-10 rounded-md" />
+                    <Skeleton className="h-10 w-10 rounded-md" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function SimilarVideosSkeleton() {
+    return (
+        <div className="mt-12">
+            <Skeleton className="h-8 w-48 mb-6" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {[...Array(8)].map((_, i) => (
+                    <div key={i} className="space-y-2">
+                        <Skeleton className="aspect-video w-full rounded-lg" />
+                        <Skeleton className="h-4 w-full" />
+                        <Skeleton className="h-4 w-2/3" />
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// Server component that fetches and renders the video header
+async function VideoDetailHeaderLoader({ slug }: { slug: string }) {
+    const video = await getVideoBySlug(slug);
     if (!video) {
         notFound();
     }
+    return <VideoDetailHeader video={video} />;
+}
+
+export default async function VideoPage({ params }: VideoPageProps) {
+    const { slug } = await params;
 
     return (
-        <VideoDetailContent video={video}>
-            <Suspense fallback={<VideoGrid videos={[]} isLoading={true} />}>
-                <SimilarVideos tweetId={tweetId} />
+        <div className="container max-w-screen-2xl mx-auto px-4 py-8 animate-in fade-in duration-200">
+            {/* Main Video Section */}
+            <div className="max-w-4xl mx-auto mb-12">
+                {/* Video Details: title, metadata, tags - Streams first */}
+                <Suspense fallback={<VideoDetailHeaderSkeleton />}>
+                    <VideoDetailHeaderLoader slug={slug} />
+                </Suspense>
+
+                {/* Video Player with actions - Streams separately */}
+                <Suspense fallback={<VideoEmbedSkeleton />}>
+                    <VideoEmbedLoader slug={slug} />
+                </Suspense>
+            </div>
+
+            {/* Similar Videos Section - Streamed in separately */}
+            <Suspense fallback={<SimilarVideosSkeleton />}>
+                <SimilarVideosLoader slug={slug} />
             </Suspense>
-        </VideoDetailContent>
+        </div>
     );
 }
+

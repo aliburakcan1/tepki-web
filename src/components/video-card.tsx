@@ -12,14 +12,14 @@ import { useLanguage } from "@/context/language-provider";
 import Link from "next/link";
 import { cn, createVideoSlug } from "@/lib/utils";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { startTransition, useEffect, useState } from "react";
@@ -43,11 +43,11 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     }, [video.tweet_id]);
 
     const handleShare = () => {
-        logClick('share_click', video.tweet_id, { 
+        logClick('share_click', video.tweet_id, {
             source: 'video_card',
             position
         });
-        const videoUrl = `${window.location.origin}/video/${createVideoSlug(video.title, video.tweet_id)}`;
+        const videoUrl = `${window.location.origin}/video/${createVideoSlug(video.title)}`;
         navigator.clipboard.writeText(videoUrl);
         toast({
             title: t.videoCard.linkCopied,
@@ -56,7 +56,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     };
 
     const handleDownload = async () => {
-        logClick('download_click', video.tweet_id, { 
+        logClick('download_click', video.tweet_id, {
             source: 'video_card',
             position
         });
@@ -64,24 +64,26 @@ export function VideoCard({ video, position }: { video: Video, position?: number
             title: t.videoCard.generatingDownload,
             description: t.videoCard.pleaseWait,
         });
-        const link = await getDownloadLinkAction(video.tweet_id);
-        if (link) {
-            window.open(link, '_blank');
-            toast({
-                title: t.videoCard.downloadReady,
-                description: t.videoCard.downloadReadyDesc,
-            });
-        } else {
-             toast({
-                title: t.videoCard.downloadFailed,
-                description: t.videoCard.downloadFailedDesc,
-                variant: 'destructive'
-            });
-        }
+
+        // Use the proxy route to download the video, bypassing Twitter's referrer check
+        const downloadUrl = `/api/download?id=${encodeURIComponent(video.tweet_id)}&title=${encodeURIComponent(video.title)}`;
+
+        // Create a temporary anchor element to trigger the download
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = ''; // Let the server set the filename via Content-Disposition
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        toast({
+            title: t.videoCard.downloadReady,
+            description: t.videoCard.downloadReadyDesc,
+        });
     }
 
     const handleInfoClick = async () => {
-        logClick('info_click', video.tweet_id, { 
+        logClick('info_click', video.tweet_id, {
             source: 'video_card',
             position
         });
@@ -96,9 +98,9 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     }
 
     const displayVideo = fullVideoDetails || video;
-    
+
     const handleFavoriteClick = () => {
-        logClick('favorite_click', video.tweet_id, { 
+        logClick('favorite_click', video.tweet_id, {
             source: 'video_card',
             action: isFavorite(video.id) ? 'remove' : 'add',
             position
@@ -107,7 +109,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     };
 
     const handleVideoCardClick = () => {
-        logClick('video_card_click', video.tweet_id, { 
+        logClick('video_card_click', video.tweet_id, {
             source: 'video_card',
             position
         });
@@ -119,9 +121,9 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                 <TwitterVideoEmbedMemo tweetId={video.tweet_id} />
             </CardContent>
             <CardHeader className="p-4 flex-grow">
-                 <Link href={`/video/${createVideoSlug(video.title, video.tweet_id)}`} onClick={handleVideoCardClick}>
+                <Link href={`/video/${createVideoSlug(video.title)}`} onClick={handleVideoCardClick}>
                     <CardTitle className="font-headline text-lg hover:text-primary transition-colors">{video.title}</CardTitle>
-                 </Link>
+                </Link>
             </CardHeader>
             <CardFooter className="p-4 pt-0 flex justify-between items-center">
                 <div className="flex gap-1">
@@ -143,45 +145,45 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
-                            <AlertDialogTitle className="font-headline">{displayVideo.title}</AlertDialogTitle>
-                            <AlertDialogDescription asChild>
-                                <div>
-                                    {isLoadingDetails ? (
-                                        <div className="mt-4 text-sm text-muted-foreground">{t.videoCard.loadingDetails}</div>
-                                    ) : (
-                                        <div className="mt-4 text-sm space-y-2">
-                                            {displayVideo.people && Array.isArray(displayVideo.people) && displayVideo.people.filter(p => p !== '-').length > 0 && (
-                                                <div>
-                                                    <strong>{CATEGORY_EMOJIS.people} {t.videoDetail.people}:</strong> {displayVideo.people.filter(p => p !== '-').join(', ')}
-                                                </div>
-                                            )}
-                                            {displayVideo.program && displayVideo.program !== '-' && (
-                                                <div>
-                                                    <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> {displayVideo.program}
-                                                </div>
-                                            )}
-                                            {displayVideo.music && Array.isArray(displayVideo.music) && displayVideo.music.filter(m => m !== '-').length > 0 && (
-                                                <div>
-                                                    <strong>{CATEGORY_EMOJIS.music} {t.videoDetail.music}:</strong> {displayVideo.music.filter(m => m !== '-').join(', ')}
-                                                </div>
-                                            )}
-                                            {displayVideo.animal && Array.isArray(displayVideo.animal) && displayVideo.animal.filter(a => a !== '-').length > 0 && (
-                                                <div>
-                                                    <strong>{CATEGORY_EMOJIS.animal} {t.videoDetail.animal}:</strong> {displayVideo.animal.filter(a => a !== '-').join(', ')}
-                                                </div>
-                                            )}
-                                            {displayVideo.sport && Array.isArray(displayVideo.sport) && displayVideo.sport.filter(s => s !== '-').length > 0 && (
-                                                <div>
-                                                    <strong>{CATEGORY_EMOJIS.sport} {t.videoDetail.sport}:</strong> {displayVideo.sport.filter(s => s !== '-').join(', ')}
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </AlertDialogDescription>
+                                <AlertDialogTitle className="font-headline">{displayVideo.title}</AlertDialogTitle>
+                                <AlertDialogDescription asChild>
+                                    <div>
+                                        {isLoadingDetails ? (
+                                            <div className="mt-4 text-sm text-muted-foreground">{t.videoCard.loadingDetails}</div>
+                                        ) : (
+                                            <div className="mt-4 text-sm space-y-2">
+                                                {displayVideo.people && Array.isArray(displayVideo.people) && displayVideo.people.filter(p => p !== '-').length > 0 && (
+                                                    <div>
+                                                        <strong>{CATEGORY_EMOJIS.people} {t.videoDetail.people}:</strong> {displayVideo.people.filter(p => p !== '-').join(', ')}
+                                                    </div>
+                                                )}
+                                                {displayVideo.program && displayVideo.program !== '-' && (
+                                                    <div>
+                                                        <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> {displayVideo.program}
+                                                    </div>
+                                                )}
+                                                {displayVideo.music && Array.isArray(displayVideo.music) && displayVideo.music.filter(m => m !== '-').length > 0 && (
+                                                    <div>
+                                                        <strong>{CATEGORY_EMOJIS.music} {t.videoDetail.music}:</strong> {displayVideo.music.filter(m => m !== '-').join(', ')}
+                                                    </div>
+                                                )}
+                                                {displayVideo.animal && Array.isArray(displayVideo.animal) && displayVideo.animal.filter(a => a !== '-').length > 0 && (
+                                                    <div>
+                                                        <strong>{CATEGORY_EMOJIS.animal} {t.videoDetail.animal}:</strong> {displayVideo.animal.filter(a => a !== '-').join(', ')}
+                                                    </div>
+                                                )}
+                                                {displayVideo.sport && Array.isArray(displayVideo.sport) && displayVideo.sport.filter(s => s !== '-').length > 0 && (
+                                                    <div>
+                                                        <strong>{CATEGORY_EMOJIS.sport} {t.videoDetail.sport}:</strong> {displayVideo.sport.filter(s => s !== '-').join(', ')}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                            <AlertDialogAction>{t.videoCard.close}</AlertDialogAction>
+                                <AlertDialogAction>{t.videoCard.close}</AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>

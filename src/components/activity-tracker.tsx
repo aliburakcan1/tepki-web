@@ -49,25 +49,54 @@ export function ActivityTracker() {
 
     lastAuthenticatedUserRef.current = currentUserId;
 
-    const activity = {
-      userId: user?.uid || sessionId,
-      isLoggedIn: !!user,
-      path: pathname,
-      query: searchParams.toString(),
-      timestamp: new Date().toISOString(),
+    // Log activity after the page has fully loaded and browser is idle
+    const scheduleLogging = () => {
+      const activity = {
+        userId: user?.uid || sessionId,
+        isLoggedIn: !!user,
+        path: pathname,
+        query: searchParams.toString(),
+        timestamp: new Date().toISOString(),
+      };
+
+      logUserActivityAction(activity);
+      
+      // Also log as a page view click event
+      logClickAction({
+        event_type: 'page_view',
+        session_id: sessionId,
+        page: pathname,
+        query: searchParams.get('q') || searchParams.get('query') || undefined,
+        timestamp: new Date().toISOString(),
+      });
     };
 
-    logUserActivityAction(activity);
-    
-    // Also log as a page view click event
-    logClickAction({
-      event_type: 'page_view',
-      session_id: sessionId,
-      page: pathname,
-      query: searchParams.get('q') || searchParams.get('query') || undefined,
-      timestamp: new Date().toISOString(),
-    });
-
+    // Wait for page to be fully loaded, then log when browser is idle
+    if (typeof window !== 'undefined') {
+      if (document.readyState === 'complete') {
+        // Page already loaded, schedule for idle time
+        const idleCallbackId = 'requestIdleCallback' in window
+          ? requestIdleCallback(scheduleLogging)
+          : setTimeout(scheduleLogging, 100);
+        
+        return () => {
+          if (typeof idleCallbackId === 'number') {
+            'cancelIdleCallback' in window
+              ? cancelIdleCallback(idleCallbackId)
+              : clearTimeout(idleCallbackId);
+          }
+        };
+      } else {
+        // Wait for page to fully load
+        const handleLoad = () => {
+          const idleCallbackId = 'requestIdleCallback' in window
+            ? requestIdleCallback(scheduleLogging)
+            : setTimeout(scheduleLogging, 100);
+        };
+        window.addEventListener('load', handleLoad);
+        return () => window.removeEventListener('load', handleLoad);
+      }
+    }
   }, [pathname, searchParams, user]);
 
   return null;

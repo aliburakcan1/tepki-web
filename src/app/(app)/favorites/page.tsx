@@ -7,6 +7,79 @@ import { useEffect, useState } from "react";
 import type { Video } from "@/lib/types";
 import { useFavorites } from "@/hooks/use-favorites";
 import { VideoGrid } from "@/components/video-grid";
+import { VideoCard } from "@/components/video-card";
+import { VideoSkeleton } from "@/components/twitter-video-embed";
+
+// Streaming video item with staggered animation
+function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: number; isVisible: boolean }) {
+    const [show, setShow] = useState(false);
+    
+    useEffect(() => {
+        if (isVisible) {
+            // Staggered delay for one-by-one streaming effect
+            const timer = setTimeout(() => {
+                setShow(true);
+            }, index * 50);
+            return () => clearTimeout(timer);
+        } else {
+            setShow(false);
+        }
+    }, [isVisible, index]);
+    
+    if (!show) {
+        return <VideoSkeleton />;
+    }
+    
+    return (
+        <div 
+            className="animate-in fade-in-0 slide-in-from-bottom-4"
+            style={{ animationDuration: '400ms' }}
+        >
+            <VideoCard video={video} position={index} />
+        </div>
+    );
+}
+
+// Streaming grid for favorites
+function StreamingFavoritesGrid({ videos, isLoading }: { videos: Video[]; isLoading: boolean }) {
+    const { t } = useLanguage();
+    const [isStreaming, setIsStreaming] = useState(false);
+    
+    useEffect(() => {
+        if (!isLoading && videos.length > 0) {
+            setIsStreaming(true);
+        } else {
+            setIsStreaming(false);
+        }
+    }, [videos, isLoading]);
+    
+    if (isLoading) {
+        return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {Array.from({ length: 12 }).map((_, i) => (
+                    <VideoSkeleton key={i} />
+                ))}
+            </div>
+        );
+    }
+    
+    if (videos.length === 0) {
+        return null;
+    }
+    
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {videos.map((video, index) => (
+                <StreamingVideoItem 
+                    key={video.id} 
+                    video={video} 
+                    index={index} 
+                    isVisible={isStreaming} 
+                />
+            ))}
+        </div>
+    );
+}
 
 export default function FavoritesPage() {
     const { user, loading } = useAuth();
@@ -42,7 +115,7 @@ export default function FavoritesPage() {
                 <p className="text-muted-foreground mt-2">{t.favorites.subtitle}</p>
             </section>
             
-            <VideoGrid videos={videos} isLoading={isFetching} />
+            <StreamingFavoritesGrid videos={videos} isLoading={isFetching} />
             
             {!isFetching && videos.length === 0 && (
                 <div className="text-center text-muted-foreground mt-8">

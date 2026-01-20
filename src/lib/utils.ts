@@ -49,12 +49,28 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export function createVideoSlug(title: string, tweetId: string): string {
-  const slug = slugify(title);
-  return `${slug}-${tweetId}`;
+export function createVideoSlug(title: string): string {
+  return slugify(title);
 }
 
-export function extractTweetIdFromSlug(slug: string): string {
+// Check if the last part of a slug looks like a tweet ID (numeric, 15+ digits)
+export function extractTweetIdFromSlug(slug: string): string | null {
   const parts = slug.split('-');
-  return parts[parts.length - 1];
+  const lastPart = parts[parts.length - 1];
+  // Tweet IDs are numeric and typically 15-20 digits
+  if (/^\d{15,}$/.test(lastPart)) {
+    return lastPart;
+  }
+  return null;
+}
+
+// Get the slug part without the ID (for backwards compatibility)
+export function getSlugWithoutId(slug: string): string {
+  const parts = slug.split('-');
+  const lastPart = parts[parts.length - 1];
+  // If the last part looks like a tweet ID, remove it
+  if (/^\d{15,}$/.test(lastPart)) {
+    return parts.slice(0, -1).join('-');
+  }
+  return slug;
 }

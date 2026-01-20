@@ -20,16 +20,16 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
   try {
     let url: string;
     const endpoint = '/api/_'; // Single unified endpoint
-    
+
     if (typeof window !== 'undefined') {
       url = `${window.location.origin}${endpoint}`;
     } else {
       const baseUrl = process.env.NEXTAUTH_URL || process.env.VERCEL_URL || 'http://localhost:3000';
       url = `${baseUrl}${endpoint}`;
     }
-    
+
     const options: RequestInit = { headers };
-    
+
     if (method === 'GET') {
       url += `?a=${action}`;
       options.method = 'GET';
@@ -37,7 +37,7 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
       options.method = 'POST';
       options.body = JSON.stringify({ a: action, d: data });
     }
-    
+
     const response = await fetch(url, options);
 
     if (!response.ok) {
@@ -55,7 +55,7 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
     console.error('Network or fetch error:', error);
     return null;
   }
-}function transformVideo(apiVideo: any): Video {
+} function transformVideo(apiVideo: any): Video {
   return {
     id: apiVideo.tweet_id,
     tweet_id: apiVideo.tweet_id,
@@ -101,11 +101,11 @@ export const getRandomVideo = async (): Promise<Video | null> => {
 };
 
 export const getLastAddedVideos = async (page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
-    const response: VideoResponse | null = await fetchFromAPI('nv', { page, limit });
-    if (!response) return { videos: [], hasMore: false };
-    const videos = response.videos.map(transformVideo);
-    const hasMore = (page * limit) < response.total;
-    return { videos, hasMore };
+  const response: VideoResponse | null = await fetchFromAPI('nv', { page, limit });
+  if (!response) return { videos: [], hasMore: false };
+  const videos = response.videos.map(transformVideo);
+  const hasMore = (page * limit) < response.total;
+  return { videos, hasMore };
 };
 
 export const getVideoDetails = async (id: string): Promise<Video | undefined> => {
@@ -115,9 +115,9 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
 };
 
 export const getSimilarVideos = async (id: string, limit: number = 6): Promise<Video[]> => {
-    const response: { videos: any[] } | null = await fetchFromAPI('sv', { tweet_id: id, limit });
-    if (!response || !response.videos) return [];
-    return response.videos.map(transformVideo);
+  const response: { videos: any[] } | null = await fetchFromAPI('sv', { tweet_id: id, limit });
+  if (!response || !response.videos) return [];
+  return response.videos.map(transformVideo);
 };
 
 
@@ -162,12 +162,12 @@ export const logClick = async (payload: ClickEventPayload): Promise<{ success: b
       },
       body: JSON.stringify(payload),
     });
-    
+
     if (!response.ok) {
       console.error('Failed to log click:', response.status);
       return { success: false };
     }
-    
+
     const data = await response.json();
     return { success: data.success ?? true };
   } catch (error) {

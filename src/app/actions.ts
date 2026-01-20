@@ -4,6 +4,7 @@ import {
   getDownloadLink, 
   getPopularVideos, 
   getVideoDetails,
+  getRandomVideo,
   getTags,
   logUserActivity,
   logClick
@@ -32,4 +33,8 @@ export async function logUserActivityAction(activity: any) {
 
 export async function logClickAction(payload: ClickEventPayload) {
   return await logClick(payload);
+}
+
+export async function getRandomVideoAction() {
+  return await getRandomVideo();
 }

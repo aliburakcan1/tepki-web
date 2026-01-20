@@ -12,7 +12,7 @@ import { useActivityLogger } from "@/hooks/use-activity-logger";
 export function VideoDetailContent({ video, children }: { video: Video; children: ReactNode }) {
     const { t } = useLanguage();
     const { logClick } = useActivityLogger();
-    
+
     const handleTagClick = (tag: string) => {
         logClick('tag_click', video.tweet_id, {
             tag,
@@ -23,12 +23,10 @@ export function VideoDetailContent({ video, children }: { video: Video; children
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8">
             <div className="max-w-4xl mx-auto mb-12">
-                <div className="bg-card rounded-lg overflow-hidden shadow-lg">
-                    <TwitterVideoEmbedMemo tweetId={video.tweet_id} />
-                </div>
-                <div className="mt-4">
+                {/* Title and metadata shown FIRST for instant display */}
+                <div className="mb-4">
                     <h1 className="text-3xl font-headline font-bold">{video.title}</h1>
-                    
+
                     {/* Video metadata section */}
                     <div className="mt-4 space-y-2 text-sm">
                         {video.people && Array.isArray(video.people) && video.people.filter(p => p !== '-').length > 0 && (
@@ -65,6 +63,11 @@ export function VideoDetailContent({ video, children }: { video: Video; children
                             </Link>
                         ))}
                     </div>
+                </div>
+
+                {/* Video player loads after title/metadata are visible */}
+                <div className="bg-card rounded-lg overflow-hidden shadow-lg">
+                    <TwitterVideoEmbedMemo tweetId={video.tweet_id} />
                 </div>
             </div>
 

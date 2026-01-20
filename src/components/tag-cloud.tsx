@@ -48,6 +48,7 @@ export function TagCloud() {
     const maxCount = Math.max(...tags.map(t => t.count), 0);
     
     const handleTagClick = (tagName: string, category: string) => {
+        // Fire and forget - don't block navigation
         logClick('tag_click', undefined, {
             tag: tagName,
             category,

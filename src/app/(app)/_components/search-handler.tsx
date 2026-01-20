@@ -28,13 +28,7 @@ export function SearchHandler() {
     const handleSearch = (e: FormEvent) => {
         e.preventDefault();
         
-        if (query) {
-            logClick('search_submit', undefined, { 
-                query,
-                source: 'search_bar'
-            });
-        }
-        
+        // Navigate immediately without waiting for logging
         startTransition(() => {
             if (query) {
                 router.push(`/?query=${encodeURIComponent(query)}`);
@@ -42,6 +36,14 @@ export function SearchHandler() {
                 router.push('/');
             }
         });
+        
+        // Log asynchronously after navigation starts (fire and forget)
+        if (query) {
+            logClick('search_submit', undefined, { 
+                query,
+                source: 'search_bar'
+            });
+        }
     };
 
     return (

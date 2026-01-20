@@ -1,30 +1,84 @@
-import { Logo } from "@/components/logo";
 import { Pagination } from "@/components/pagination";
-import { TagCloud } from "@/components/tag-cloud";
 import { VideoGrid } from "@/components/video-grid";
+import { VideoCard } from "@/components/video-card";
+import { VideoSkeleton } from "@/components/twitter-video-embed";
 import { getLastAddedVideos, searchVideos } from "@/lib/api-server";
-import { Suspense } from "react";
-import { SearchHandler } from "./_components/search-handler";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2 } from "lucide-react";
+import { Suspense, cache } from "react";
 import { HomeContent } from "./_components/home-content";
+import type { Video } from "@/lib/types";
 
 export const revalidate = 60; // Revalidate every 60 seconds
 
-async function SearchResults({ query, page }: { query: string; page: number }) {
-    let result;
+// Cache the search/fetch to avoid multiple calls
+const getCachedVideos = cache(async (query: string, page: number) => {
     if (query) {
-        result = await searchVideos(query, page);
+        return await searchVideos(query, page);
     } else {
-        result = await getLastAddedVideos(page);
+        return await getLastAddedVideos(page);
     }
-    const { videos, hasMore } = result;
+});
+
+// Individual streaming video slot - uses CSS animation-delay for staggered effect
+async function StreamingVideoSlot({
+    query,
+    page,
+    index
+}: {
+    query: string;
+    page: number;
+    index: number;
+}) {
+    const { videos } = await getCachedVideos(query, page);
+    const video = videos[index];
+
+    if (!video) return null;
 
     return (
-        <>
-            <VideoGrid videos={videos} />
-            {(videos.length > 0 || page > 1) && <Pagination hasMore={hasMore} currentPage={page} />}
-        </>
+        <div
+            className="animate-in fade-in-0 slide-in-from-bottom-4"
+            style={{ animationDuration: '400ms', animationDelay: `${index * 40}ms` }}
+        >
+            <VideoCard video={video} position={index} />
+        </div>
+    );
+}
+
+// Pagination component that streams after videos
+async function StreamingPagination({ query, page }: { query: string; page: number }) {
+    const { videos, hasMore } = await getCachedVideos(query, page);
+
+    if (videos.length === 0 && page === 1) {
+        return (
+            <div className="text-center py-16 animate-in fade-in duration-500">
+                <p className="text-xl text-muted-foreground">No videos found</p>
+                <p className="text-sm text-muted-foreground mt-2">Try a different search term</p>
+            </div>
+        );
+    }
+
+    if (videos.length > 0 || page > 1) {
+        return <Pagination hasMore={hasMore} currentPage={page} />;
+    }
+
+    return null;
+}
+
+// Grid container with streaming slots
+async function StreamingVideoGrid({ query, page }: { query: string; page: number }) {
+    const { videos } = await getCachedVideos(query, page);
+
+    if (videos.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {videos.map((video, index) => (
+                <Suspense key={video.id} fallback={<VideoSkeleton />}>
+                    <StreamingVideoSlot query={query} page={page} index={index} />
+                </Suspense>
+            ))}
+        </div>
     );
 }
 
@@ -45,7 +99,10 @@ export default async function HomePage({ searchParams }: {
                     <VideoGrid isLoading={true} videos={[]} />
                 </div>
             }>
-                <SearchResults query={query} page={page} />
+                <StreamingVideoGrid query={query} page={page} />
+            </Suspense>
+            <Suspense fallback={null}>
+                <StreamingPagination query={query} page={page} />
             </Suspense>
         </HomeContent>
     );

@@ -12,7 +12,7 @@ export function useActivityLogger() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const logClick = useCallback(async (
+  const logClick = useCallback((
     eventType: ClickEventType,
     tweetId?: string,
     metadata?: ClickEventMetadata
@@ -36,11 +36,10 @@ export function useActivityLogger() {
       timestamp: new Date().toISOString(),
     };
 
-    try {
-      await logClickAction(payload);
-    } catch (error) {
+    // Fire and forget - don't block UI interactions
+    logClickAction(payload).catch((error) => {
       console.error('Failed to log activity:', error);
-    }
+    });
   }, [pathname, searchParams]);
 
   return { logClick };
