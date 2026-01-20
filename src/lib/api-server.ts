@@ -7,20 +7,6 @@ import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 const USER_ID_COOKIE = 'tepki_user_id';
 
-// Server-side cache: slug -> tweetId mapping
-// This avoids expensive searches after the first lookup
-const slugToTweetIdCache = new Map<string, string>();
-
-// Cache a slug to tweet ID mapping
-export function cacheSlugMapping(slug: string, tweetId: string): void {
-  slugToTweetIdCache.set(slug, tweetId);
-}
-
-// Get cached tweet ID for a slug
-function getCachedTweetId(slug: string): string | undefined {
-  return slugToTweetIdCache.get(slug);
-}
-
 // Shared HTTP agent for connection reuse
 const fetchOptions: RequestInit = {
   keepalive: true,
@@ -107,13 +93,6 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
   if (!response) return { videos: [], hasMore: false };
 
   const videos = response.videos.map(transformVideo);
-
-  // Pre-cache slug mappings for all videos in the response
-  videos.forEach(video => {
-    const slug = slugifyForMatch(video.title);
-    cacheSlugMapping(slug, video.tweet_id);
-  });
-
   const hasMore = (page * limit) < response.total;
 
   return { videos, hasMore };
@@ -125,15 +104,7 @@ export const getPopularVideos = async (days: number = 7, limit: number = 12): Pr
     body: JSON.stringify({ days, limit })
   });
   if (!response || !response.videos) return [];
-  const videos = response.videos.map(transformVideo);
-
-  // Pre-cache slug mappings
-  videos.forEach(video => {
-    const slug = slugifyForMatch(video.title);
-    cacheSlugMapping(slug, video.tweet_id);
-  });
-
-  return videos;
+  return response.videos.map(transformVideo);
 };
 
 export const getRandomVideo = async (): Promise<Video | null> => {
@@ -152,13 +123,6 @@ export const getLastAddedVideos = async (page: number = 1, limit: number = 12): 
   });
   if (!response) return { videos: [], hasMore: false };
   const videos = response.videos.map(transformVideo);
-
-  // Pre-cache slug mappings
-  videos.forEach(video => {
-    const slug = slugifyForMatch(video.title);
-    cacheSlugMapping(slug, video.tweet_id);
-  });
-
   const hasMore = (page * limit) < response.total;
   return { videos, hasMore };
 };
@@ -193,68 +157,24 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
   }
 };
 
-// Slugify function matching the one in utils.ts for server-side use
-function slugifyForMatch(text: string): string {
-  const turkishCharMap: Record<string, string> = {
-    'ç': 'c', 'Ç': 'C',
-    'ğ': 'g', 'Ğ': 'G',
-    'ı': 'i', 'İ': 'I',
-    'ö': 'o', 'Ö': 'O',
-    'ş': 's', 'Ş': 'S',
-    'ü': 'u', 'Ü': 'U',
-  };
-
-  return text
-    .split('')
-    .map(char => turkishCharMap[char] || char)
-    .join('')
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-// Get video by slug - searches for a video whose title matches the slug
+// Get video by slug - uses backend O(1) lookup endpoint
 export const getVideoBySlug = async (slug: string): Promise<Video | undefined> => {
-  // Check cache first - if we've looked up this slug before, we know the tweet ID
-  const cachedTweetId = getCachedTweetId(slug);
-  if (cachedTweetId) {
-    console.log(`[Cache Hit] Slug '${slug}' -> Tweet ID '${cachedTweetId}'`);
-    return await getVideoDetails(cachedTweetId);
-  }
+  console.log(`[Slug Lookup] Looking up slug '${slug}'`);
 
-  // Cache miss - need to search
-  console.log(`[Cache Miss] Searching for slug '${slug}'`);
+  const response = await fetchFromBackend('/api/get_video_by_slug', {
+    method: 'POST',
+    body: JSON.stringify({ slug }),
+    skipSession: true, // Video details are public, skip cookies for caching
+  });
 
-  // Convert slug back to searchable text (replace hyphens with spaces)
-  const searchQuery = slug.replace(/-/g, ' ');
-
-  // Search for videos matching this query
-  const response = await searchVideos(searchQuery, 1, 20);
-
-  if (!response.videos || response.videos.length === 0) {
+  if (!response) {
+    console.log(`[Slug Lookup] No video found for slug '${slug}'`);
     return undefined;
   }
 
-  // Find the video whose slugified title matches the input slug
-  const matchingVideo = response.videos.find(video => {
-    const videoSlug = slugifyForMatch(video.title);
-    return videoSlug === slug;
-  });
-
-  if (matchingVideo) {
-    // Cache the mapping for future requests
-    cacheSlugMapping(slug, matchingVideo.tweet_id);
-    // Get full details for this video
-    return await getVideoDetails(matchingVideo.tweet_id);
-  }
-
-  // If no exact match, return the first result and let getVideoDetails fetch full data
-  // This provides a fallback for close matches
-  // Also cache this mapping
-  cacheSlugMapping(slug, response.videos[0].tweet_id);
-  return await getVideoDetails(response.videos[0].tweet_id);
+  const video = transformVideo(response);
+  console.log(`[Slug Lookup] Found video for slug '${slug}' -> Tweet ID '${video.tweet_id}'`);
+  return video;
 };
 
 // In-flight request deduplication for similar videos
@@ -279,15 +199,7 @@ export const getSimilarVideos = async (id: string, limit: number = 6): Promise<V
       skipSession: true, // Similar videos are public, skip cookies for caching
     });
     if (!response || !response.videos) return [];
-    const videos = response.videos.map(transformVideo);
-
-    // Pre-cache slug mappings for similar videos
-    videos.forEach(video => {
-      const slug = slugifyForMatch(video.title);
-      cacheSlugMapping(slug, video.tweet_id);
-    });
-
-    return videos;
+    return response.videos.map(transformVideo);
   })();
 
   similarVideosInFlight.set(cacheKey, request);

@@ -36,6 +36,9 @@ export function slugify(text: string): string {
     'ö': 'o', 'Ö': 'O',
     'ş': 's', 'Ş': 'S',
     'ü': 'u', 'Ü': 'U',
+    'â': 'a', 'Â': 'A',
+    'î': 'i', 'Î': 'I',
+    'û': 'u', 'Û': 'U',
   };
 
   return text
