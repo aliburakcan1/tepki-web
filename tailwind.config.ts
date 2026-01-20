@@ -89,15 +89,18 @@ export default {
           },
         },
         scroll: {
+          'from': {
+            transform: 'translateX(0)'
+          },
           'to': {
-            transform: 'translate(calc(-50% - 0.5rem))'
+            transform: 'translateX(-50%)'
           }
         }
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
-        'scroll': 'scroll 40s linear infinite',
+        'scroll': 'scroll var(--animation-duration, 30s) linear infinite',
       },
     },
   },

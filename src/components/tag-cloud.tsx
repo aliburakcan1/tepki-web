@@ -58,10 +58,10 @@ export function TagCloud() {
 
     return (
         <div className="relative w-full overflow-hidden py-4 my-8 bg-card border-y">
-            <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-background via-transparent to-background" />
+            <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-background via-transparent to-background z-10" />
              <div
-                className="flex gap-4 animate-scroll"
-                style={{'--animation-duration': '40s'} as React.CSSProperties}
+                className="flex gap-4 animate-scroll w-max"
+                style={{'--animation-duration': '20s'} as React.CSSProperties}
             >
                 {[...tags, ...tags].map((tag, index) => (
                     <Link
