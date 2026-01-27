@@ -154,27 +154,47 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                             <div className="mt-4 text-sm space-y-2">
                                                 {displayVideo.people && Array.isArray(displayVideo.people) && displayVideo.people.filter(p => p !== '-').length > 0 && (
                                                     <div>
-                                                        <strong>{CATEGORY_EMOJIS.people} {t.videoDetail.people}:</strong> {displayVideo.people.filter(p => p !== '-').join(', ')}
+                                                        <strong>{CATEGORY_EMOJIS.people} {t.videoDetail.people}:</strong> {displayVideo.people.filter(p => p !== '-').map((person, i) => (
+                                                            <span key={person}>
+                                                                <Link href={`/?query=${encodeURIComponent(person)}`} className="hover:text-primary hover:underline transition-colors">{person}</Link>
+                                                                {i < displayVideo.people!.filter(p => p !== '-').length - 1 && ', '}
+                                                            </span>
+                                                        ))}
                                                     </div>
                                                 )}
                                                 {displayVideo.program && displayVideo.program !== '-' && (
                                                     <div>
-                                                        <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> {displayVideo.program}
+                                                        <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> <Link href={`/?query=${encodeURIComponent(displayVideo.program)}`} className="hover:text-primary hover:underline transition-colors">{displayVideo.program}</Link>
                                                     </div>
                                                 )}
                                                 {displayVideo.music && Array.isArray(displayVideo.music) && displayVideo.music.filter(m => m !== '-').length > 0 && (
                                                     <div>
-                                                        <strong>{CATEGORY_EMOJIS.music} {t.videoDetail.music}:</strong> {displayVideo.music.filter(m => m !== '-').join(', ')}
+                                                        <strong>{CATEGORY_EMOJIS.music} {t.videoDetail.music}:</strong> {displayVideo.music.filter(m => m !== '-').map((song, i) => (
+                                                            <span key={song}>
+                                                                <Link href={`/?query=${encodeURIComponent(song)}`} className="hover:text-primary hover:underline transition-colors">{song}</Link>
+                                                                {i < displayVideo.music!.filter(m => m !== '-').length - 1 && ', '}
+                                                            </span>
+                                                        ))}
                                                     </div>
                                                 )}
                                                 {displayVideo.animal && Array.isArray(displayVideo.animal) && displayVideo.animal.filter(a => a !== '-').length > 0 && (
                                                     <div>
-                                                        <strong>{CATEGORY_EMOJIS.animal} {t.videoDetail.animal}:</strong> {displayVideo.animal.filter(a => a !== '-').join(', ')}
+                                                        <strong>{CATEGORY_EMOJIS.animal} {t.videoDetail.animal}:</strong> {displayVideo.animal.filter(a => a !== '-').map((animal, i) => (
+                                                            <span key={animal}>
+                                                                <Link href={`/?query=${encodeURIComponent(animal)}`} className="hover:text-primary hover:underline transition-colors">{animal}</Link>
+                                                                {i < displayVideo.animal!.filter(a => a !== '-').length - 1 && ', '}
+                                                            </span>
+                                                        ))}
                                                     </div>
                                                 )}
                                                 {displayVideo.sport && Array.isArray(displayVideo.sport) && displayVideo.sport.filter(s => s !== '-').length > 0 && (
                                                     <div>
-                                                        <strong>{CATEGORY_EMOJIS.sport} {t.videoDetail.sport}:</strong> {displayVideo.sport.filter(s => s !== '-').join(', ')}
+                                                        <strong>{CATEGORY_EMOJIS.sport} {t.videoDetail.sport}:</strong> {displayVideo.sport.filter(s => s !== '-').map((sport, i) => (
+                                                            <span key={sport}>
+                                                                <Link href={`/?query=${encodeURIComponent(sport)}`} className="hover:text-primary hover:underline transition-colors">{sport}</Link>
+                                                                {i < displayVideo.sport!.filter(s => s !== '-').length - 1 && ', '}
+                                                            </span>
+                                                        ))}
                                                     </div>
                                                 )}
                                             </div>

@@ -33,7 +33,6 @@ async function fetchFromBackend(endpoint: string, options: BackendFetchOptions =
 
   try {
     const url = `${API_BASE_URL}${endpoint}`;
-    const startTime = Date.now();
 
     const response = await fetch(url, {
       ...fetchOptions,
@@ -43,22 +42,11 @@ async function fetchFromBackend(endpoint: string, options: BackendFetchOptions =
       next: (fetchOpts.method === 'GET' || !fetchOpts.method || skipSession) ? { revalidate: 60 } : undefined,
     });
 
-    const duration = Date.now() - startTime;
-    console.log(`[API] ${endpoint} took ${duration}ms`);
-
     if (!response.ok) {
-      console.error(`Backend API Error: ${response.status} ${response.statusText}`);
-      try {
-        const errorBody = await response.json();
-        console.error('Backend API Error Body:', errorBody);
-      } catch (e) {
-        // Ignore if body is not json
-      }
       return null;
     }
     return await response.json();
   } catch (error) {
-    console.error('Backend network or fetch error:', error);
     return null;
   }
 }
@@ -141,7 +129,6 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
     const response: VideoDetailResponse | null = await fetchFromBackend('/api/get_video_details', {
       method: 'POST',
       body: JSON.stringify({ tweet_id: id }),
-      skipSession: true, // Video details are public, skip cookies for caching
     });
     if (!response) return undefined;
     return transformVideo(response);
@@ -159,22 +146,16 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
 
 // Get video by slug - uses backend O(1) lookup endpoint
 export const getVideoBySlug = async (slug: string): Promise<Video | undefined> => {
-  console.log(`[Slug Lookup] Looking up slug '${slug}'`);
-
   const response = await fetchFromBackend('/api/get_video_by_slug', {
     method: 'POST',
     body: JSON.stringify({ slug }),
-    skipSession: true, // Video details are public, skip cookies for caching
   });
 
   if (!response) {
-    console.log(`[Slug Lookup] No video found for slug '${slug}'`);
     return undefined;
   }
 
-  const video = transformVideo(response);
-  console.log(`[Slug Lookup] Found video for slug '${slug}' -> Tweet ID '${video.tweet_id}'`);
-  return video;
+  return transformVideo(response);
 };
 
 // In-flight request deduplication for similar videos
@@ -196,7 +177,6 @@ export const getSimilarVideos = async (id: string, limit: number = 6): Promise<V
         tweet_id: id,
         limit: limit
       }),
-      skipSession: true, // Similar videos are public, skip cookies for caching
     });
     if (!response || !response.videos) return [];
     return response.videos.map(transformVideo);
@@ -255,8 +235,8 @@ export const logClick = async (payload: ClickEventPayload): Promise<{ success: b
   fetchFromBackend('/log/click', {
     method: 'POST',
     body: JSON.stringify(payload),
-  }).catch(error => {
-    console.error('Error logging click:', error);
+  }).catch(() => {
+    // Silently fail
   });
 
   // Return immediately without waiting

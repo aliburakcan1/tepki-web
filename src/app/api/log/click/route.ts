@@ -27,7 +27,6 @@ export async function POST(request: NextRequest) {
     });
 
     if (!response.ok) {
-      console.error('Backend logging failed:', response.status, response.statusText);
       // Don't fail the request to the client even if backend logging fails
       return NextResponse.json({ success: false, logged: false }, { status: 200 });
     }
@@ -36,7 +35,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, ...data });
     
   } catch (error) {
-    console.error('Error logging click event:', error);
     // Don't fail the request to the client even if logging fails
     return NextResponse.json({ success: false, logged: false }, { status: 200 });
   }

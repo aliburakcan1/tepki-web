@@ -52,7 +52,6 @@ export default function LoginPage() {
                 description: t.login.loginFailedDesc,
                 variant: "destructive"
             })
-            console.error(error);
         } finally {
             setIsLoading(false);
         }
@@ -69,7 +68,6 @@ export default function LoginPage() {
                 description: t.login.googleSignInFailed,
                 variant: "destructive"
             })
-            console.error(error);
         } finally {
             setIsLoading(false);
         }

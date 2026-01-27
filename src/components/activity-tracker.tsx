@@ -25,7 +25,6 @@ export function ActivityTracker() {
           setCookie(USER_ID_COOKIE, currentUserId, 365);
           sessionId = currentUserId;
         } catch (error) {
-          console.error('Could not persist authenticated session.', error);
           return;
         }
       }
@@ -36,14 +35,12 @@ export function ActivityTracker() {
           sessionId = crypto.randomUUID();
           setCookie(USER_ID_COOKIE, sessionId);
         } catch (error) {
-          console.error('Could not generate anonymous session ID.', error);
           return;
         }
       }
     }
 
     if (!sessionId) {
-      console.error('Session ID unavailable for tracking.');
       return;
     }
 

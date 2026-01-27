@@ -41,18 +41,10 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
     const response = await fetch(url, options);
 
     if (!response.ok) {
-      console.error(`API Error: ${response.status} ${response.statusText}`);
-      try {
-        const errorBody = await response.json();
-        console.error('API Error Body:', errorBody);
-      } catch (e) {
-        // Ignore if body is not json
-      }
       return null;
     }
     return await response.json();
   } catch (error) {
-    console.error('Network or fetch error:', error);
     return null;
   }
 } function transformVideo(apiVideo: any): Video {
@@ -164,14 +156,12 @@ export const logClick = async (payload: ClickEventPayload): Promise<{ success: b
     });
 
     if (!response.ok) {
-      console.error('Failed to log click:', response.status);
       return { success: false };
     }
 
     const data = await response.json();
     return { success: data.success ?? true };
   } catch (error) {
-    console.error('Error logging click:', error);
     return { success: false };
   }
 }

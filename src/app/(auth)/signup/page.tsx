@@ -54,7 +54,6 @@ export default function SignupPage() {
                 description: t.signup.signupFailedDesc,
                 variant: "destructive"
             })
-            console.error(error);
         } finally {
             setIsLoading(false);
         }

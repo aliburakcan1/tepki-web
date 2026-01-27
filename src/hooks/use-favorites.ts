@@ -35,7 +35,7 @@ const migrateFavoritesToFirestore = async (userId: string, favorites: string[]) 
             localStorage.removeItem(`favorites_${userId}`);
         }
     } catch (error) {
-        console.error('Error migrating favorites to Firestore:', error);
+        // Silently fail
     }
 };
 
@@ -74,13 +74,12 @@ export const useFavorites = () => {
                     setDoc(userFavoritesRef, {
                         videoIds: [],
                         updatedAt: new Date().toISOString(),
-                    }).catch((error) =>
-                        console.error('Error creating favorites document:', error)
-                    );
+                    }).catch(() => {
+                        // Silently fail
+                    });
                 }
             },
-            (error) => {
-                console.error('Error listening to favorites:', error);
+            () => {
                 // Fallback to empty array on error
                 setFavoriteIds([]);
             }
@@ -144,7 +143,6 @@ export const useFavorites = () => {
             description: `"${video.title}" has been ${isCurrentlyFavorite ? 'removed from' : 'added to'} your favorites.`,
         });
     } catch (error) {
-        console.error('Error updating favorites:', error);
         // Revert optimistic update on error
         setFavoriteIds(favoriteIds);
         toast({

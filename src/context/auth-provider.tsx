@@ -74,7 +74,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const result = await signInWithPopup(auth, provider);
         handleAuthSuccess(result.user);
     } catch (error) {
-        console.error("Google sign-in error", error);
         throw error;
     }
   };
@@ -85,7 +84,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await updateProfile(result.user, { displayName: nickname });
         handleAuthSuccess(result.user, nickname);
     } catch (error) {
-        console.error("Signup error", error);
         throw error;
     }
   };
@@ -95,7 +93,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const result = await signInWithEmailAndPassword(auth, email, password);
         // The onAuthStateChanged listener will handle setting the user state.
     } catch (error) {
-        console.error("Login error", error);
         throw error;
     }
   };

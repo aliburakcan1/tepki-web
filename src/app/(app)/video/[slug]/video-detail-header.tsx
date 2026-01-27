@@ -2,6 +2,7 @@
 
 import type { Video } from "@/lib/types";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
+import Link from "next/link";
 
 interface VideoDetailHeaderProps {
     video: Video;
@@ -15,19 +16,39 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
             {/* Video Metadata */}
             <div className="flex flex-wrap gap-2 mb-4 text-sm text-muted-foreground">
                 {video.people && video.people.filter(p => p !== '-').length > 0 && (
-                    <span>{CATEGORY_EMOJIS.people} {video.people.filter(p => p !== '-').join(', ')}</span>
+                    <span>{CATEGORY_EMOJIS.people} {video.people.filter(p => p !== '-').map((person, i) => (
+                        <span key={person}>
+                            <Link href={`/?query=${encodeURIComponent(person)}`} className="hover:text-primary hover:underline transition-colors">{person}</Link>
+                            {i < video.people!.filter(p => p !== '-').length - 1 && ', '}
+                        </span>
+                    ))}</span>
                 )}
                 {video.program && video.program !== '-' && (
-                    <span>{CATEGORY_EMOJIS.program} {video.program}</span>
+                    <span>{CATEGORY_EMOJIS.program} <Link href={`/?query=${encodeURIComponent(video.program)}`} className="hover:text-primary hover:underline transition-colors">{video.program}</Link></span>
                 )}
                 {video.music && video.music.filter(m => m !== '-').length > 0 && (
-                    <span>{CATEGORY_EMOJIS.music} {video.music.filter(m => m !== '-').join(', ')}</span>
+                    <span>{CATEGORY_EMOJIS.music} {video.music.filter(m => m !== '-').map((song, i) => (
+                        <span key={song}>
+                            <Link href={`/?query=${encodeURIComponent(song)}`} className="hover:text-primary hover:underline transition-colors">{song}</Link>
+                            {i < video.music!.filter(m => m !== '-').length - 1 && ', '}
+                        </span>
+                    ))}</span>
                 )}
                 {video.animal && video.animal.filter(a => a !== '-').length > 0 && (
-                    <span>{CATEGORY_EMOJIS.animal} {video.animal.filter(a => a !== '-').join(', ')}</span>
+                    <span>{CATEGORY_EMOJIS.animal} {video.animal.filter(a => a !== '-').map((animal, i) => (
+                        <span key={animal}>
+                            <Link href={`/?query=${encodeURIComponent(animal)}`} className="hover:text-primary hover:underline transition-colors">{animal}</Link>
+                            {i < video.animal!.filter(a => a !== '-').length - 1 && ', '}
+                        </span>
+                    ))}</span>
                 )}
                 {video.sport && video.sport.filter(s => s !== '-').length > 0 && (
-                    <span>{CATEGORY_EMOJIS.sport} {video.sport.filter(s => s !== '-').join(', ')}</span>
+                    <span>{CATEGORY_EMOJIS.sport} {video.sport.filter(s => s !== '-').map((sport, i) => (
+                        <span key={sport}>
+                            <Link href={`/?query=${encodeURIComponent(sport)}`} className="hover:text-primary hover:underline transition-colors">{sport}</Link>
+                            {i < video.sport!.filter(s => s !== '-').length - 1 && ', '}
+                        </span>
+                    ))}</span>
                 )}
             </div>
 
@@ -35,12 +56,13 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
             {video.tags && video.tags.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-4">
                     {video.tags.map((tag, index) => (
-                        <span
+                        <Link
                             key={index}
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary"
+                            href={`/?query=${encodeURIComponent(tag)}`}
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
                         >
                             {tag}
-                        </span>
+                        </Link>
                     ))}
                 </div>
             )}

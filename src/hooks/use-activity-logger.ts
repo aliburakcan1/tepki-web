@@ -19,7 +19,6 @@ export function useActivityLogger() {
     const sessionId = getCookie(USER_ID_COOKIE);
     
     if (!sessionId) {
-      console.warn('Session ID not available for activity logging');
       return;
     }
 
@@ -44,8 +43,8 @@ export function useActivityLogger() {
       },
       body: JSON.stringify(payload),
       keepalive: true, // Ensures request continues even after page unload
-    }).catch((error) => {
-      console.error('Failed to log activity:', error);
+    }).catch(() => {
+      // Silently fail
     });
   }, [pathname, searchParams]);
 
