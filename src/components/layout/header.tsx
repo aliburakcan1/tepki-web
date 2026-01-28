@@ -26,9 +26,9 @@ export function Header() {
     const pathname = usePathname();
 
     const navLinks = [
-        { href: "/popular", label: t.header.popular },
-        { href: "/last-added", label: t.header.lastAdded },
-        { href: "/random", label: t.header.random },
+        { href: "/popular", label: t.header.popular, emoji: "🔥" },
+        { href: "/last-added", label: t.header.lastAdded, emoji: "🆕" },
+        { href: "/random", label: t.header.random, emoji: "🎲" },
     ];
     
     const handleNavClick = (label: string) => {
@@ -42,6 +42,39 @@ export function Header() {
         <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
             <div className="container flex h-16 max-w-screen-2xl items-center">
                 <Logo inHeader={true} />
+                
+                {/* Mobile navigation with emojis */}
+                <nav className="ml-4 flex md:hidden items-center space-x-1">
+                    {navLinks.map(link => (
+                        <Link
+                            key={link.href}
+                            href={link.href}
+                            className={cn(
+                                "text-xl p-2 transition-colors hover:text-primary",
+                                pathname === link.href ? "text-primary" : "text-foreground/60"
+                            )}
+                            onClick={() => handleNavClick(link.label)}
+                            title={link.label}
+                        >
+                            {link.emoji}
+                        </Link>
+                    ))}
+                    {user && (
+                        <Link
+                            href="/favorites"
+                            className={cn(
+                                "text-xl p-2 transition-colors hover:text-primary",
+                                pathname === "/favorites" ? "text-primary" : "text-foreground/60"
+                            )}
+                            onClick={() => handleNavClick(t.header.favorites)}
+                            title={t.header.favorites}
+                        >
+                            ⭐
+                        </Link>
+                    )}
+                </nav>
+
+                {/* Desktop navigation with text */}
                 <nav className="ml-10 hidden md:flex items-center space-x-6 text-sm font-medium">
                     {navLinks.map(link => (
                         <Link
