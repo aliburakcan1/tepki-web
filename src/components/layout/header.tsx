@@ -149,11 +149,11 @@ export function Header() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                     ) : (
-                        <nav className="space-x-2">
-                           <Button asChild variant="ghost">
+                        <nav className="space-x-1 md:space-x-2">
+                           <Button asChild variant="ghost" size="sm" className="text-xs md:text-sm h-8 md:h-9 px-2 md:px-4">
                                <Link href="/login" onClick={() => handleNavClick('login')}>{t.header.logIn}</Link>
                            </Button>
-                           <Button asChild>
+                           <Button asChild size="sm" className="text-xs md:text-sm h-8 md:h-9 px-2 md:px-4">
                                <Link href="/signup" onClick={() => handleNavClick('signup')}>{t.header.signUp}</Link>
                            </Button>
                         </nav>

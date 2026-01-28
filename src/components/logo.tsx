@@ -10,7 +10,7 @@ export function Logo({ className, inHeader = false }: { className?: string; inHe
       className
     )}>
       <Film className={inHeader ? "h-6 w-6" : "h-10 w-10 md:h-14 md:w-14"} />
-      <span className="font-bold">Tepki</span>
+      <span className={cn("font-bold", inHeader && "hidden md:inline")}>Tepki</span>
     </Link>
   );
 }
