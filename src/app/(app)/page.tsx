@@ -45,6 +45,10 @@ async function StreamingVideoSlot({
 
 // Pagination component that streams after videos
 async function StreamingPagination({ query, page }: { query: string; page: number }) {
+    if (!query) {
+        return null;
+    }
+
     const { videos, hasMore } = await getCachedVideos(query, page);
 
     if (videos.length === 0 && page === 1) {
@@ -56,7 +60,7 @@ async function StreamingPagination({ query, page }: { query: string; page: numbe
         );
     }
 
-    if (videos.length > 0 || page > 1) {
+    if (hasMore || page > 1) {
         return <Pagination hasMore={hasMore} currentPage={page} />;
     }
 
