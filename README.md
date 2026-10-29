@@ -3,3 +3,110 @@
 This is a NextJS video discovery application.
 
 To get started, take a look at src/app/page.tsx.
+
+## Admin annotations
+
+The annotation workflow lives at `/annotate`. Only signed-in Firebase administrators
+with the `admin: true` custom claim can see annotation entry links, open a
+tweet link or ID, save a private draft, and publish directly to MongoDB.
+No separate approval is needed. `/contributions` shows
+signed-in users their existing contributions; non-admins cannot edit them.
+Direct editor URLs and backend editing endpoints also require admin access.
+The old `/admin/annotations` URL redirects to `/contributions`.
+Editing an existing annotation changes the public record only when Publish is
+clicked; draft autosaves remain private. Old pending contributions can also be
+published directly by their admin author.
+
+The editor is laptop-first (tuned for 1366×768): a compact sticky toolbar holds
+back, status, save state, a "next tweet" input and Save/Publish, while a
+two-column layout keeps the sticky preview on the left and fields on the right.
+All fields live in one form: the "other details" (film/series/show, music,
+sport, animal) are always visible in the same card below tags and people, with
+no separate or collapsible panel. Tags and people are chip inputs: Enter, comma
+or Tab adds, ↑/↓ picks vocabulary suggestions, Backspace removes the last chip
+and pasting comma/newline separated lists creates several chips. A
+"suggestions from similar videos" box offers one-click values from semantically
+similar published annotations. The first empty main field is focused on load;
+publishing without a title shows an inline error on the title field.
+
+Shortcuts: `Ctrl/Cmd+Enter` publish, `Ctrl/Cmd+S` save, `Alt+1…4` focus title,
+spoken words, tags, people, `Alt+5` film/series/show. Pasting an x.com or
+twitter.com status link anywhere outside a field opens that tweet; after Publish
+focus moves to the next-tweet input.
+Existing tweet IDs load the current published annotation; a private draft or
+legacy pending contribution takes precedence. Old approved/rejected contribution
+snapshots do not replace newer published fields.
+
+Admins can browse `/admin/annotations/catalog` from the annotation navigation.
+It lists all published annotation records, including legacy imports and other
+admins' publications, with exact totals and 20 records per page. Title search
+(case-insensitive literal text) and exact tweet-ID search share the `q` URL
+parameter; pagination uses `page`. Search resets the page, while reload/back
+preserve the URL state. Deleted or missing tweets remain visible with labels.
+Only a selected record loads an embed; each record links directly to the editor.
+Records show the tweet's `inserted_at` as the added date and, when available,
+the annotation's `updated_at` as a separate update date.
+
+Configure `API_BASE_URL` on the Next.js server to point to `tepki-svc`; each
+deployment points to its own service (`prod` web → `APP_ENV=prod` service backed
+by the `reaction` database, `dev` web → `APP_ENV=dev` service backed by
+`reaction-dev`). Use the same Firebase project for the web app and service. The annotation proxy forwards
+the signed-in user's Firebase ID token, not a client-supplied user ID. The service
+verifies identity, ownership and the `admin: true` Firebase custom claim on every
+protected operation. See the service README for Firebase Admin, MongoDB
+transactions and read-only Firebase user listing. No service credentials belong in
+`NEXT_PUBLIC_*` variables.
+
+New tweets use the same browser-side X embed as the public catalog; no X API
+token or server-side metadata lookup is required. The backend validates the tweet
+URL/ID and prepares a private embed-only candidate. The admin checks the embed
+before publishing; the backend cannot verify video availability from an ID alone.
+On Publish, new or incomplete tweets obtain MP4 URL, duration and timestamp from
+FxTwitter first, then Twitter's `tweet-result` endpoint if FxTwitter fails.
+If neither yields valid video metadata, publication fails explicitly and the draft
+is preserved. Missing view counts remain null (syndication's zero placeholder is
+not treated as the actual view count). Complete existing catalog metadata is reused.
+Candidates and autosaved drafts do not enter the public catalog before Publish.
+The editor saves changed drafts after a short idle period, shows
+save errors, and preserves local input on revision conflicts. Reloading after a
+conflict is explicit and asks before discarding local input and rebasing on the
+latest published record. Publication is transactional and retries are idempotent.
+
+Validation: `npm run test:annotations`, `npm run typecheck`, `npm run build`.
+
+Controlled browser regressions use synthetic Firebase responses and annotation
+data, without real accounts or database writes. With a local web server running:
+
+```powershell
+$env:E2E_BASE_URL="http://localhost:3127"; $env:E2E_CONTROLLED_ANNOTATIONS="1"
+npm run test:e2e -- annotation-workspace.spec.ts --project=chromium
+```
+
+## Latest videos and public API limits
+
+`/last-added?page=N` uses the backend's explicit `has_more` flag for Next/Previous
+navigation. Both browser and server clients require that flag; an upstream error
+or malformed response is not displayed as an empty catalog. The backend returns
+one page, not an exact catalog count.
+
+Random-video server requests use `cache: 'no-store'` without timed revalidation,
+so each request fetches a fresh selection without conflicting Next.js cache options.
+
+All public video proxies and server-side fetches preserve the ingress
+`X-Forwarded-For` chain. The ingress must append/replace it using the actual peer,
+and the backend must trust only the known web/ingress addresses through
+`FORWARDED_ALLOW_IPS`. `X-Session-Id` is for analytics, not quota identity.
+
+The controlled latest-pagination browser regression can be run with a local
+fixture backend and web server:
+
+```powershell
+node .\e2e\fixtures\catalog-server.cjs
+# In another terminal, with an existing production build:
+$env:API_BASE_URL="http://127.0.0.1:8127"; npm run start -- -p 3127
+# In a third terminal:
+$env:E2E_BASE_URL="http://localhost:3127"; $env:E2E_CONTROLLED_CATALOG="1"
+npm run test:e2e -- latest-pagination.spec.ts
+```
+
+The fixture serves only 25 synthetic videos and performs no external writes.

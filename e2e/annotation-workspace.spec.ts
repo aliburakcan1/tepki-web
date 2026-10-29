@@ -1,0 +1,216 @@
+import { expect, test, type Page } from '@playwright/test';
+
+test.skip(process.env.E2E_CONTROLLED_ANNOTATIONS !== '1', 'Uses synthetic Firebase and annotation API responses only');
+
+const tweetId = '1942141071560937982';
+const newTweetId = '1942141071560937999';
+const fields = {
+  title: 'Controlled published annotation', content: 'Published dialogue',
+  people: ['Person'], tags: ['Tag'], program: 'Example show', music: 'Example song', animal: '', sport: '',
+};
+const vocabulary = ['Şaşkın', 'Komik', 'Kızgın'];
+const calls: string[] = [];
+
+async function prepare(page: Page) {
+  calls.length = 0;
+  let draft: typeof fields | null = null;
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const token = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
+    iss: 'https://securetoken.google.com/tepki-social', aud: 'tepki-social',
+    sub: 'controlled-annotation-admin', user_id: 'controlled-annotation-admin',
+    iat: now, exp: now + 3600, auth_time: now, admin: true,
+    email: 'annotation-test@example.test',
+    firebase: { sign_in_provider: 'password', identities: { email: ['annotation-test@example.test'] } },
+  })}.synthetic-signature`;
+  await page.route('https://identitytoolkit.googleapis.com/**', async route => {
+    const user = {
+      localId: 'controlled-annotation-admin', email: 'annotation-test@example.test',
+      displayName: 'Controlled Admin', emailVerified: true,
+      providerUserInfo: [{ providerId: 'password', email: 'annotation-test@example.test' }],
+    };
+    await route.fulfill({ json: route.request().url().includes('accounts:lookup')
+      ? { users: [user] }
+      : { ...user, idToken: token, refreshToken: 'synthetic-refresh-token', expiresIn: '3600' } });
+  });
+  await page.route('https://securetoken.googleapis.com/**', route => route.fulfill({
+    json: { access_token: token, id_token: token, refresh_token: 'synthetic-refresh-token', expires_in: '3600', user_id: 'controlled-annotation-admin' },
+  }));
+  await page.route('**/api/log/click', route => route.fulfill({ json: { success: true } }));
+  await page.route('https://firestore.googleapis.com/**', route => route.abort());
+  await page.route('https://platform.twitter.com/widgets.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.twttr = { widgets: { createTweet: async (id, el) => {
+      const frame = document.createElement('iframe'); frame.title = 'Controlled tweet preview';
+      frame.style.width = '100%'; frame.style.height = '300px'; el.appendChild(frame); return frame;
+    }, load: () => {} } };`,
+  }));
+  await page.route('**/api/annotations/**', async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/api/annotations/', '');
+    if (path === 'me') return route.fulfill({ json: { is_admin: true } });
+    if (path.startsWith('editor/')) {
+      const published = path === `editor/${tweetId}` ? fields : null;
+      return route.fulfill({ json: { tweet_id: path.slice(7), published, contribution: null } });
+    }
+    if (path === 'vocabulary') {
+      const query = (url.searchParams.get('q') ?? '').toLocaleLowerCase('tr');
+      return route.fulfill({ json: { values: vocabulary.filter(item => item.toLocaleLowerCase('tr').startsWith(query)) } });
+    }
+    if (path === 'suggestions') {
+      calls.push('suggestions');
+      return route.fulfill({ json: {
+        values: { tags: ['Komik', 'Kızgın'], people: ['Kemal Sunal'], program: ['Hababam Sınıfı'], music: [], animal: [], sport: [] },
+        available: true, sources: 3,
+      } });
+    }
+    if (path === 'resolve') return route.fulfill({ json: { tweet_id: tweetId } });
+    if (path.startsWith('drafts/') || path.endsWith('/submit')) {
+      const body = route.request().postDataJSON();
+      const saving = path.startsWith('drafts/');
+      calls.push(saving ? 'save' : 'publish');
+      if (saving) draft = body.fields;
+      const stamp = new Date().toISOString();
+      return route.fulfill({ json: {
+        id: 'controlled-contribution', tweet_id: newTweetId, fields: draft,
+        status: saving ? 'draft' : 'approved', revision: (body.revision ?? 0) + 1,
+        created_at: stamp, updated_at: stamp, author_uid: 'controlled-annotation-admin', base_fields: null,
+      } });
+    }
+    if (path === 'catalog') {
+      const current = Number(url.searchParams.get('page') ?? 1);
+      const query = url.searchParams.get('q');
+      const total = query ? 1 : 25;
+      const count = query ? 1 : current === 1 ? 20 : 5;
+      return route.fulfill({ json: {
+        items: Array.from({ length: count }, (_, index) => ({
+          id: String((current - 1) * 20 + index),
+          tweet_id: index === 0 ? tweetId : String(BigInt("1942141071560937900") + BigInt(index)),
+          fields: { ...fields, title: query ? 'Search result annotation' : `Annotation ${(current - 1) * 20 + index + 1}` },
+          tweet_state: index === 1 ? 'deleted' : index === 2 ? 'missing' : 'active',
+          updated_at: null,
+          inserted_at: 1793275200,
+        })),
+        total, page: current, page_size: 20, total_pages: query ? 1 : 2, has_more: !query && current === 1,
+      } });
+    }
+    return route.fulfill({ status: 500, json: { detail: `Unexpected controlled request: ${path}` } });
+  });
+}
+
+async function login(page: Page, destination: string) {
+  await page.goto(`/login?next=${encodeURIComponent(destination)}`);
+  await expect(page.locator('form button[type="submit"]')).toBeEnabled();
+  await page.locator('input[name="email"]').fill('annotation-test@example.test');
+  await page.locator('input[name="password"]').fill('synthetic-password');
+  await page.locator('form button[type="submit"]').click();
+  await expect(page).toHaveURL(url => url.pathname === destination);
+}
+
+test('editor is centered, prefilled and responsive with context in the same form', async ({ page }) => {
+  await prepare(page);
+  await login(page, `/annotate/${tweetId}`);
+  await expect(page.getByRole('heading', { name: /Etiketlemeyi düzenle|Edit annotation/ })).toBeVisible();
+  await expect(page.getByLabel(/Başlık|Title/, { exact: false })).toHaveValue(fields.title);
+  await expect(page.getByLabel(/Videoda söylenenler|Spoken words/)).toHaveValue(fields.content);
+  await expect(page.locator('details')).toHaveCount(0);
+  const main = page.getByRole('region', { name: /Temel bilgiler|Main information/ });
+  await expect(main.locator('[data-field="program"]')).toHaveValue(fields.program);
+  await expect(main.locator('[data-field="music"]')).toHaveValue(fields.music);
+  for (const [width, height] of [[1600, 1000], [1366, 768], [1000, 1000], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const metrics = await page.evaluate(() => {
+      const workspace = document.querySelector('main > div')!.getBoundingClientRect();
+      return {
+        left: workspace.left, right: innerWidth - workspace.right,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    expect(metrics.overflow).toBe(false);
+    expect(Math.abs(metrics.left - metrics.right)).toBeLessThan(3);
+    if (width >= 1366) {
+      const preview = await page.locator('iframe[title="Controlled tweet preview"]').boundingBox();
+      const mainBox = await main.boundingBox();
+      const publish = await page.getByRole('button', { name: /^(Yayınla|Publish)$/ }).boundingBox();
+      expect(preview!.x + preview!.width).toBeLessThanOrEqual(mainBox!.x);
+      expect(publish!.y + publish!.height).toBeLessThan(height);
+      expect(mainBox!.y).toBeLessThan(height / 3);
+    }
+  }
+});
+
+test('keyboard-first flow: validation, chips, suggestions, shortcuts and next tweet', async ({ page }) => {
+  await prepare(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await login(page, `/annotate/${newTweetId}`);
+  const title = page.locator('[data-field="title"]');
+  const tags = page.locator('[data-field="tags"]');
+  await expect(title).toBeFocused();
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByRole('alert').filter({ hasText: /başlık yaz|enter a title/ })).toBeVisible();
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  expect(calls).not.toContain('publish');
+  await title.fill('Şaşkın kedi');
+  await expect(title).not.toHaveAttribute('aria-invalid', 'true');
+
+  await page.keyboard.press('Alt+Digit3');
+  await expect(tags).toBeFocused();
+  await tags.pressSequentially('kız');
+  await expect(page.getByRole('option', { name: 'Kızgın' })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /: Kızgın$/ })).toBeVisible();
+  await expect(tags).toHaveValue('');
+  await tags.pressSequentially('yeni etiket,');
+  await expect(page.getByRole('button', { name: /: yeni etiket$/ })).toBeVisible();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByRole('button', { name: /: yeni etiket$/ })).toHaveCount(0);
+
+  const suggestions = page.getByRole('region', { name: /Benzer videolardan|Suggestions from similar/ });
+  await expect(suggestions.getByRole('button', { name: 'Kemal Sunal' })).toBeVisible();
+  await expect(suggestions.getByRole('button', { name: 'Kızgın' })).toHaveCount(0);
+  await suggestions.getByRole('button', { name: 'Kemal Sunal' }).click();
+  await expect(page.getByRole('button', { name: /: Kemal Sunal$/ })).toBeVisible();
+  await suggestions.getByRole('button', { name: 'Hababam Sınıfı' }).click();
+  await expect(page.locator('[data-field="program"]')).toHaveValue('Hababam Sınıfı');
+
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => calls.includes('save')).toBe(true);
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(() => calls.includes('publish')).toBe(true);
+  const next = page.getByRole('textbox', { name: /Sonraki tweet|Next tweet/ });
+  await expect(next).toBeFocused();
+  await expect(page.getByText(/Sonraki tweet linkini yapıştırabilirsin|paste the next tweet link/)).toBeVisible();
+  await next.fill(`https://x.com/someone/status/${tweetId}`);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/annotate/${tweetId}$`));
+  await expect(page.locator('[data-field="title"]')).toHaveValue(fields.title);
+});
+
+test('catalog retains URL pagination and search, and embeds only the selected tweet', async ({ page }) => {
+  await prepare(page);
+  await login(page, '/admin/annotations/catalog');
+  await expect(page.locator('article')).toHaveCount(20);
+  await expect(page.locator('article').first().getByText(/Eklenme:|Added:/)).toBeVisible();
+  await expect(page.locator('article').first()).not.toContainText(/Tarih bilgisi yok|No date available/);
+  await expect(page.locator('main iframe')).toHaveCount(0);
+  await expect(page.getByText(/Silinmiş tweet|Deleted tweet/, { exact: true })).toBeVisible();
+  await expect(page.getByText(/Tweet kaydı eksik|Missing tweet record/, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: /Sonraki|Next/, exact: true }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.locator('article')).toHaveCount(5);
+  await page.reload();
+  await expect(page.locator('article')).toHaveCount(5);
+  await page.getByLabel(/Başlık veya tam tweet ID|Search by title/).fill('example');
+  await page.getByRole('button', { name: /Ara|Search/, exact: true }).click();
+  await expect(page).toHaveURL(/page=1&q=example/);
+  await expect(page.locator('article')).toHaveCount(1);
+  await page.getByRole('button', { name: /Önizle|Preview/, exact: true }).click();
+  await expect(page.locator('main iframe')).toHaveCount(1);
+  await page.locator('article').getByRole('link', { name: /Düzenle|Edit/, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/annotate/${tweetId}$`));
+  await expect(page.getByLabel(/Başlık|Title/, { exact: false })).toHaveValue(fields.title);
+  await page.goBack();
+  await expect(page).toHaveURL(/page=1&q=example/);
+  await expect(page.locator('article')).toHaveCount(1);
+});

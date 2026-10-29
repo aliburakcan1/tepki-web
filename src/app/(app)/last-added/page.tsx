@@ -4,12 +4,13 @@ import { VideoSkeleton } from "@/components/twitter-video-embed";
 import { getLastAddedVideos } from "@/lib/api-server";
 import { Suspense, cache } from "react";
 import { LastAddedPageContent } from "../_components/last-added-page-content";
+import { Pagination } from "@/components/pagination";
 
 export const revalidate = 300; // Revalidate every 5 minutes
 
 // Cache the fetch to avoid multiple calls
-const getCachedLastAddedVideos = cache(async () => {
-    return await getLastAddedVideos();
+const getCachedLastAddedVideos = cache(async (page: number) => {
+    return await getLastAddedVideos(page);
 });
 
 // Helper for staggered delay
@@ -18,13 +19,13 @@ function delay(ms: number) {
 }
 
 // Individual streaming video slot
-async function StreamingVideoSlot({ index }: { index: number }) {
+async function StreamingVideoSlot({ index, page }: { index: number; page: number }) {
     // Staggered delay for one-by-one effect
     if (index > 0) {
         await delay(index * 40);
     }
     
-    const { videos } = await getCachedLastAddedVideos();
+    const { videos } = await getCachedLastAddedVideos(page);
     const video = videos[index];
     
     if (!video) return null;
@@ -40,8 +41,8 @@ async function StreamingVideoSlot({ index }: { index: number }) {
 }
 
 // Streaming grid container
-async function StreamingLastAddedGrid() {
-    const { videos } = await getCachedLastAddedVideos();
+async function StreamingLastAddedGrid({ page }: { page: number }) {
+    const { videos } = await getCachedLastAddedVideos(page);
     
     if (videos.length === 0) {
         return (
@@ -55,18 +56,29 @@ async function StreamingLastAddedGrid() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {videos.map((video, index) => (
                 <Suspense key={video.id} fallback={<VideoSkeleton />}>
-                    <StreamingVideoSlot index={index} />
+                    <StreamingVideoSlot index={index} page={page} />
                 </Suspense>
             ))}
         </div>
     );
 }
 
-export default async function LastAddedPage() {
+async function LastAddedPagination({ page }: { page: number }) {
+    const { hasMore } = await getCachedLastAddedVideos(page);
+    return <Pagination currentPage={page} hasMore={hasMore} />;
+}
+
+export default async function LastAddedPage({ searchParams }: {
+    searchParams: Promise<{ page?: string }>;
+}) {
+    const params = await searchParams;
+    const requestedPage = Number(params.page);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
     return (
         <LastAddedPageContent>
-            <Suspense fallback={<VideoGrid isLoading={true} videos={[]} />}>
-                <StreamingLastAddedGrid />
+            <Suspense key={page} fallback={<VideoGrid isLoading={true} videos={[]} />}>
+                <StreamingLastAddedGrid page={page} />
+                <LastAddedPagination page={page} />
             </Suspense>
         </LastAddedPageContent>
     );

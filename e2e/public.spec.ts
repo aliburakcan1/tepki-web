@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const videoLinks = 'a[href^="/video/"]';
+
+// Auth forms enable submit only after hydration; filling earlier gets wiped by hydration
+async function gotoHydrated(page: Page, url: string) {
+  await page.goto(url);
+  await expect(page.locator('form button[type="submit"]')).toBeEnabled();
+}
+
+test.describe('public pages', () => {
+  test('home renders videos', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator(videoLinks).first()).toBeVisible();
+  });
+
+  test('search by query param shows results', async ({ page }) => {
+    await page.goto('/?query=fatih%20terim');
+    await expect(page.locator(videoLinks).first()).toBeVisible();
+  });
+
+  test('video card opens a detail page by slug', async ({ page }) => {
+    await page.goto('/');
+    const href = await page.locator(videoLinks).first().getAttribute('href');
+    expect(href).toBeTruthy();
+    const response = await page.goto(href!);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('button', { name: /favorite|favori/i }).first()).toBeVisible();
+  });
+
+  test('unknown slug returns 404', async ({ page }) => {
+    const response = await page.goto('/video/zz-no-such-video-slug-000');
+    expect(response?.status()).toBe(404);
+  });
+
+  test('popular page switches range filters', async ({ page }) => {
+    await page.goto('/popular');
+    await expect(page.getByRole('heading', { name: /Popular|Popüler/ })).toBeVisible();
+    await page.getByRole('button', { name: /^(Monthly|Aylık)$/ }).click();
+    await expect(page.locator(videoLinks).first()).toBeVisible();
+  });
+
+  test('last-added and random pages render', async ({ page }) => {
+    await page.goto('/last-added');
+    await expect(page.locator(videoLinks).first()).toBeVisible();
+    await page.goto('/random');
+    await expect(page.getByRole('heading', { name: /Random|Rastgele/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Get Another One|Başka Bir Tane Getir/ })).toBeVisible();
+  });
+
+  test('protected favorites redirects anonymous users to login', async ({ page }) => {
+    await page.goto('/favorites');
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test('annotate shows sign-in gate with next param', async ({ page }) => {
+    await page.goto('/annotate');
+    const signIn = page.locator('a[href^="/login?next="]');
+    await expect(signIn).toBeVisible();
+    await expect(signIn).toHaveAttribute('href', '/login?next=%2Fannotate');
+  });
+
+  test('login and signup forms validate client-side', async ({ page }) => {
+    await gotoHydrated(page, '/login');
+    await page.locator('input[name="email"]').fill('not-an-email');
+    await page.locator('input[name="password"]').fill('123');
+    await page.locator('form button[type="submit"]').click();
+    await expect(page.locator('form p[id$="-form-item-message"]')).toHaveCount(2);
+
+    await gotoHydrated(page, '/signup');
+    await page.locator('form button[type="submit"]').click();
+    await expect(page.locator('form p[id$="-form-item-message"]')).toHaveCount(3);
+  });
+
+  test('wrong password shows a failure toast and stays on login', async ({ page }) => {
+    await gotoHydrated(page, '/login');
+    await page.locator('input[name="email"]').fill('nobody.e2e@example.com');
+    await page.locator('input[name="password"]').fill('wrong-password-123');
+    await page.locator('form button[type="submit"]').click();
+    await expect(page.getByText(/Login Failed|Giriş Başarısız/).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test('auth forms cannot submit credentials natively before hydration', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      await expect(page.locator('form')).toHaveAttribute('method', 'post');
+      await expect(page.locator('form button[type="submit"]')).toBeDisabled();
+      await page.locator('input[name="password"]').fill('should-not-leak-123');
+      await page.locator('input[name="password"]').press('Enter');
+      await page.waitForTimeout(500);
+      expect(page.url()).not.toContain('password');
+    }
+    await context.close();
+  });
+});

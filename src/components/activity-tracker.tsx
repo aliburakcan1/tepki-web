@@ -11,10 +11,12 @@ const USER_ID_COOKIE = 'tepki_user_id';
 export function ActivityTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const lastAuthenticatedUserRef = useRef<string | null>(null);
 
   useEffect(() => {
+    // Wait for auth to resolve so a logged-in user's session cookie isn't rotated as anonymous
+    if (loading) return;
     const currentUserId = user?.uid ?? null;
     const previousUserId = lastAuthenticatedUserRef.current;
     let sessionId = getCookie(USER_ID_COOKIE);
@@ -94,7 +96,7 @@ export function ActivityTracker() {
         return () => window.removeEventListener('load', handleLoad);
       }
     }
-  }, [pathname, searchParams, user]);
+  }, [pathname, searchParams, user, loading]);
 
   return null;
 }

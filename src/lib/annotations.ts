@@ -1,0 +1,120 @@
+import { z } from "zod";
+import { auth } from "@/lib/firebase";
+
+export const annotationFieldsSchema = z.object({
+  title: z.string(),
+  content: z.string(),
+  people: z.array(z.string()),
+  tags: z.array(z.string()),
+  program: z.string(),
+  music: z.string(),
+  animal: z.string(),
+  sport: z.string(),
+});
+
+export type AnnotationFields = z.infer<typeof annotationFieldsSchema>;
+export type VocabularyField = "people" | "tags" | "program" | "music" | "animal" | "sport";
+export const contributionSchema = z.object({
+  id: z.string(),
+  tweet_id: z.string(),
+  fields: annotationFieldsSchema,
+  status: z.enum(["draft", "pending", "approved", "rejected"]),
+  revision: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  submitted_at: z.string().nullish(),
+  reviewed_at: z.string().nullish(),
+  reason: z.string().nullish(),
+  author_uid: z.string(),
+  base_fields: annotationFieldsSchema.nullable(),
+});
+export type Contribution = z.infer<typeof contributionSchema>;
+export const editorSchema = z.object({
+  tweet_id: z.string(),
+  published: annotationFieldsSchema.nullable(),
+  contribution: contributionSchema.nullable(),
+});
+export type AnnotationEditorData = z.infer<typeof editorSchema>;
+const listSchema = z.object({ items: z.array(contributionSchema), has_more: z.boolean() });
+export const annotationCatalogSchema = z.object({
+  items: z.array(z.object({
+    id: z.string(),
+    tweet_id: z.string(),
+    fields: annotationFieldsSchema,
+    tweet_state: z.enum(["active", "deleted", "missing"]),
+    updated_at: z.string().nullable(),
+    inserted_at: z.number().nullable(),
+  })),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  page_size: z.number().int().positive(),
+  total_pages: z.number().int().nonnegative(),
+  has_more: z.boolean(),
+});
+export type AnnotationCatalog = z.infer<typeof annotationCatalogSchema>;
+const vocabularyValues = z.array(z.string());
+export const suggestionsSchema = z.object({
+  values: z.object({
+    people: vocabularyValues, tags: vocabularyValues, program: vocabularyValues,
+    music: vocabularyValues, animal: vocabularyValues, sport: vocabularyValues,
+  }),
+  available: z.boolean(),
+  sources: z.number().int().nonnegative(),
+});
+export type AnnotationSuggestions = z.infer<typeof suggestionsSchema>;
+
+export const emptyAnnotation: AnnotationFields = {
+  title: "", content: "", people: [], tags: [], program: "", music: "", animal: "", sport: "",
+};
+
+export class AnnotationRequestError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "AnnotationRequestError";
+  }
+}
+
+async function request<T>(
+  path: string, schema: z.ZodType<T>, method = "GET", body?: unknown, signal?: AbortSignal,
+): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) throw new AnnotationRequestError(401, "Please sign in again.");
+  const token = await user.getIdToken();
+  const response = await fetch(`/api/annotations/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+    signal,
+  });
+  const data: unknown = await response.json();
+  if (!response.ok) {
+    const error = z.object({ detail: z.string() }).safeParse(data);
+    throw new AnnotationRequestError(response.status, error.success ? error.data.detail : `Request failed (${response.status}).`);
+  }
+  const result = schema.safeParse(data);
+  if (!result.success) throw new Error("The annotation service returned an invalid response.");
+  return result.data;
+}
+
+export const annotationApi = {
+  me: () => request("me", z.object({ is_admin: z.boolean() })),
+  resolve: (input: string) => request("resolve", z.object({ tweet_id: z.string() }), "POST", { input }),
+  editor: (tweetId: string) => request(`editor/${tweetId}`, editorSchema),
+  save: (tweetId: string, fields: AnnotationFields, revision: number | null, rebase = false) =>
+    request(`drafts/${tweetId}`, contributionSchema, "PUT", { fields, revision, ...(rebase ? { rebase } : {}) }),
+  publish: (id: string, revision: number) =>
+    request(`contributions/${id}/submit`, contributionSchema, "POST", { revision }),
+  mine: (page: number) => request(`mine?page=${page}`, listSchema),
+  catalog: (page: number, query = "", signal?: AbortSignal) =>
+    request(`catalog?${new URLSearchParams({ page: String(page), q: query })}`, annotationCatalogSchema, "GET", undefined, signal),
+  reviewQueue: (page: number) => request(`review?page=${page}`, listSchema),
+  review: (item: Contribution, decision: "approve" | "reject", reason: string, fields?: AnnotationFields) =>
+    request(`contributions/${item.id}/review`, contributionSchema, "POST", {
+      revision: item.revision, decision, reason, ...(fields ? { fields } : {}),
+    }),
+  vocabulary: (field: VocabularyField, q: string, signal?: AbortSignal) =>
+    request(`vocabulary?${new URLSearchParams({ field, q })}`, z.object({ values: z.array(z.string()) }), "GET", undefined, signal),
+  suggestions: (tweetId: string, text: string, signal?: AbortSignal) =>
+    request("suggestions", suggestionsSchema, "POST", { tweet_id: tweetId, text }, signal),
+};

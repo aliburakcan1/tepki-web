@@ -17,7 +17,7 @@ interface VideoEmbedProps {
 
 export function VideoEmbed({ video }: VideoEmbedProps) {
     const { t } = useLanguage();
-    const { isFavorite, toggleFavorite } = useFavorites();
+    const { isFavorite, favoritesPending, toggleFavorite } = useFavorites();
     const { toast } = useToast();
     const { logClick } = useActivityLogger();
 
@@ -76,6 +76,7 @@ export function VideoEmbed({ video }: VideoEmbedProps) {
                         size="icon"
                         className={cn("text-muted-foreground", isFavorite(video.id) && "text-primary hover:text-primary")}
                         onClick={handleFavoriteClick}
+                        aria-busy={favoritesPending}
                         aria-label={isFavorite(video.id) ? t.videoCard.removeFromFavorites : t.videoCard.addToFavorites}
                     >
                         <Heart className={cn(isFavorite(video.id) && "fill-current")} />

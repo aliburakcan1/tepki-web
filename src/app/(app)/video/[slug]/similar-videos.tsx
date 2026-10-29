@@ -3,20 +3,23 @@
 import { VideoCard } from "@/components/video-card";
 import { useLanguage } from "@/context/language-provider";
 import type { Video } from "@/lib/types";
+import { SearchFallbackNotice } from "../../_components/search-fallback-notice";
 
 interface SimilarVideosProps {
     videos: Video[];
+    fallbackUsed: boolean;
 }
 
-export function SimilarVideos({ videos }: SimilarVideosProps) {
+export function SimilarVideos({ videos, fallbackUsed }: SimilarVideosProps) {
     const { t } = useLanguage();
 
     if (videos.length === 0) {
-        return null;
+        return <SearchFallbackNotice fallbackUsed={fallbackUsed} />;
     }
 
     return (
         <div className="mt-12">
+            <SearchFallbackNotice fallbackUsed={fallbackUsed} />
             <h2 className="font-headline text-xl md:text-2xl font-bold mb-6">
                 {t.videoDetail?.similarVideos || 'Similar Videos'}
             </h2>

@@ -20,7 +20,7 @@ import { LogOut, Star } from "lucide-react"
 import { useActivityLogger } from "@/hooks/use-activity-logger"
 
 export function Header() {
-    const { user, logOut } = useAuth();
+    const { user, loading, isAdmin, logOut } = useAuth();
     const { t, language, setLanguage } = useLanguage();
     const { logClick } = useActivityLogger();
     const pathname = usePathname();
@@ -29,6 +29,7 @@ export function Header() {
         { href: "/popular", label: t.header.popular, emoji: "🔥" },
         { href: "/last-added", label: t.header.lastAdded, emoji: "🆕" },
         { href: "/random", label: t.header.random, emoji: "🎲" },
+        ...(user && !loading && isAdmin ? [{ href: "/annotate", label: t.annotation.title, emoji: "✏️" }] : []),
     ];
     
     const handleNavClick = (label: string) => {
@@ -120,7 +121,9 @@ export function Header() {
                         </DropdownMenuContent>
                     </DropdownMenu>
                     
-                    {user ? (
+                    {loading ? (
+                        <div className="h-8 w-8 rounded-full bg-muted animate-pulse" aria-hidden="true" />
+                    ) : user ? (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
@@ -138,6 +141,9 @@ export function Header() {
                                     </div>
                                 </DropdownMenuLabel>
                                 <DropdownMenuSeparator />
+                                <DropdownMenuItem asChild>
+                                    <Link href="/contributions">{t.annotation.mine}</Link>
+                                </DropdownMenuItem>
                                 <DropdownMenuItem asChild>
                                     <Link href="/favorites" onClick={() => handleNavClick(t.header.favorites)}><Star className="mr-2 h-4 w-4" /><span>{t.header.favorites}</span></Link>
                                 </DropdownMenuItem>

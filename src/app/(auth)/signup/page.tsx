@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 export default function SignupPage() {
     const { signUp } = useAuth();
@@ -27,6 +28,8 @@ export default function SignupPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+    // Block native (pre-hydration) submits, which would put credentials in the URL
+    const hydrated = useHydrated();
 
     const formSchema = z.object({
         nickname: z.string().min(2, { message: t.signup.nicknameMin }),
@@ -67,7 +70,7 @@ export default function SignupPage() {
             </CardHeader>
             <CardContent>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form method="post" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                         <FormField
                             control={form.control}
                             name="nickname"
@@ -107,7 +110,7 @@ export default function SignupPage() {
                                 </FormItem>
                             )}
                         />
-                        <Button type="submit" className="w-full" disabled={isLoading}>
+                        <Button type="submit" className="w-full" disabled={isLoading || !hydrated}>
                             {isLoading ? t.signup.creatingAccount : t.signup.createAccountButton}
                         </Button>
                     </form>

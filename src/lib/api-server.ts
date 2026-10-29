@@ -1,8 +1,11 @@
 // Server-side API client that calls the backend directly
 // This is used by Server Actions and Server Components
 
-import { cookies } from 'next/headers';
-import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
+import { cache } from 'react';
+import { cookies, headers as requestHeaders } from 'next/headers';
+import { videoLabels } from './video-labels';
+import { backendHeaders } from './backend-headers';
+import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 const USER_ID_COOKIE = 'tepki_user_id';
@@ -16,10 +19,13 @@ interface BackendFetchOptions extends RequestInit {
   skipSession?: boolean; // Skip cookies for read-only requests to enable caching
 }
 
-async function fetchFromBackend(endpoint: string, options: BackendFetchOptions = {}) {
+type BackendResult = { ok: true; status: number; data: any } | { ok: false; status: number | null };
+
+async function requestBackend(endpoint: string, options: BackendFetchOptions = {}): Promise<BackendResult> {
   const { skipSession, ...fetchOpts } = options;
 
-  const headers = new Headers(fetchOpts.headers || {});
+  const headers = new Headers(skipSession ? undefined : backendHeaders(await requestHeaders()));
+  new Headers(fetchOpts.headers).forEach((value, key) => headers.set(key, value));
   headers.set('Content-Type', 'application/json');
 
   // Only read cookies if we need session ID (this makes the request dynamic)
@@ -38,17 +44,23 @@ async function fetchFromBackend(endpoint: string, options: BackendFetchOptions =
       ...fetchOptions,
       ...fetchOpts,
       headers,
-      // Enable caching for GET requests or when session is skipped
-      next: (fetchOpts.method === 'GET' || !fetchOpts.method || skipSession) ? { revalidate: 60 } : undefined,
+      next: fetchOpts.cache !== 'no-store' && (fetchOpts.method === 'GET' || !fetchOpts.method || skipSession)
+        ? { revalidate: 60 }
+        : undefined,
     });
 
     if (!response.ok) {
-      return null;
+      return { ok: false, status: response.status };
     }
-    return await response.json();
+    return { ok: true, status: response.status, data: await response.json() };
   } catch (error) {
-    return null;
+    return { ok: false, status: null };
   }
+}
+
+async function fetchFromBackend(endpoint: string, options: BackendFetchOptions = {}) {
+  const result = await requestBackend(endpoint, options);
+  return result.ok ? result.data : null;
 }
 
 function transformVideo(apiVideo: any): Video {
@@ -65,25 +77,37 @@ function transformVideo(apiVideo: any): Video {
     author: apiVideo.author || 'Unknown Author',
     people: Array.isArray(apiVideo.people) ? apiVideo.people : [],
     program: apiVideo.program || undefined,
-    music: Array.isArray(apiVideo.music) ? apiVideo.music : (typeof apiVideo.music === 'string' && apiVideo.music ? [apiVideo.music] : []),
-    animal: Array.isArray(apiVideo.animal) ? apiVideo.animal : [],
-    sport: Array.isArray(apiVideo.sport) ? apiVideo.sport : [],
+    music: videoLabels(apiVideo.music),
+    animal: videoLabels(apiVideo.animal),
+    sport: videoLabels(apiVideo.sport),
     has_more_reacts: apiVideo.has_more_reacts,
     score: apiVideo.score,
   };
 }
 
-export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
+export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<SearchVideoResult> => {
   const response: VideoResponse | null = await fetchFromBackend('/api/videos', {
     method: 'POST',
     body: JSON.stringify({ query, page, limit }),
   });
-  if (!response) return { videos: [], hasMore: false };
+  if (!response || !Array.isArray(response.videos) || typeof response.total !== 'number') {
+    throw new Error('Video search failed');
+  }
 
   const videos = response.videos.map(transformVideo);
-  const hasMore = (page * limit) < response.total;
+  const hasMore = typeof response.has_more === 'boolean'
+    ? response.has_more
+    : (page * limit) < response.total;
 
-  return { videos, hasMore };
+  return {
+    videos,
+    hasMore,
+    total: response.total,
+    has_more: hasMore,
+    total_is_exact: response.total_is_exact,
+    search_backend: response.search_backend,
+    fallback_used: response.fallback_used === true,
+  };
 };
 
 export const getPopularVideos = async (days: number = 7, limit: number = 12): Promise<Video[]> => {
@@ -105,14 +129,15 @@ export const getRandomVideo = async (): Promise<Video | null> => {
 };
 
 export const getLastAddedVideos = async (page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
-  const response: VideoResponse | null = await fetchFromBackend('/api/new_videos', {
+  const response: LatestVideoResponse | null = await fetchFromBackend('/api/new_videos', {
     method: 'POST',
     body: JSON.stringify({ page, limit })
   });
-  if (!response) return { videos: [], hasMore: false };
+  if (!response || !Array.isArray(response.videos) || typeof response.has_more !== 'boolean') {
+    throw new Error('Latest videos request failed');
+  }
   const videos = response.videos.map(transformVideo);
-  const hasMore = (page * limit) < response.total;
-  return { videos, hasMore };
+  return { videos, hasMore: response.has_more };
 };
 
 // In-flight request deduplication for video details
@@ -144,24 +169,29 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
   }
 };
 
-// Get video by slug - uses backend O(1) lookup endpoint
-export const getVideoBySlug = async (slug: string): Promise<Video | undefined> => {
-  const response = await fetchFromBackend('/api/get_video_by_slug', {
+// Get video by slug - uses backend O(1) lookup endpoint; cache() dedupes calls within one render.
+// Only a backend 404 means "not found"; rate limits, 5xx and network errors throw so the page
+// renders an error (HTTP 500) instead of a false 404 that search engines would de-index.
+export const getVideoBySlug = cache(async (slug: string): Promise<Video | undefined> => {
+  const result = await requestBackend('/api/get_video_by_slug', {
     method: 'POST',
     body: JSON.stringify({ slug }),
   });
 
-  if (!response) {
-    return undefined;
+  if (!result.ok) {
+    if (result.status === 404) {
+      return undefined;
+    }
+    throw new Error(`Video lookup failed (status ${result.status ?? 'network error'})`);
   }
 
-  return transformVideo(response);
-};
+  return transformVideo(result.data);
+});
 
 // In-flight request deduplication for similar videos
-const similarVideosInFlight = new Map<string, Promise<Video[]>>();
+const similarVideosInFlight = new Map<string, Promise<SimilarVideoResult>>();
 
-export const getSimilarVideos = async (id: string, limit: number = 6): Promise<Video[]> => {
+export const getSimilarVideos = async (id: string, limit: number = 6): Promise<SimilarVideoResult> => {
   const cacheKey = `${id}-${limit}`;
 
   // Check if there's already an in-flight request
@@ -171,15 +201,27 @@ export const getSimilarVideos = async (id: string, limit: number = 6): Promise<V
   }
 
   const request = (async () => {
-    const response: { videos: any[] } | null = await fetchFromBackend('/api/similar_videos', {
+    const response: { videos: any[]; total: number; has_more?: boolean; total_is_exact?: boolean; search_backend?: 'qdrant' | 'mongodb'; fallback_used?: boolean } | null = await fetchFromBackend('/api/similar_videos', {
       method: 'POST',
       body: JSON.stringify({
         tweet_id: id,
         limit: limit
       }),
     });
-    if (!response || !response.videos) return [];
-    return response.videos.map(transformVideo);
+    if (!response || !Array.isArray(response.videos)) {
+      throw new Error('Similar videos request failed');
+    }
+    if (typeof response.total !== 'number') {
+      throw new Error('Similar videos response is invalid');
+    }
+    return {
+      videos: response.videos.map(transformVideo),
+      total: response.total,
+      has_more: response.has_more,
+      total_is_exact: response.total_is_exact,
+      search_backend: response.search_backend,
+      fallback_used: response.fallback_used === true,
+    };
   })();
 
   similarVideosInFlight.set(cacheKey, request);

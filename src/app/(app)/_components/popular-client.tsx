@@ -14,21 +14,21 @@ type Filter = 'daily' | 'weekly' | 'monthly';
 
 // Streaming video item with staggered animation
 function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: number; isVisible: boolean }) {
-    const [show, setShow] = useState(false);
+    const [revealed, setRevealed] = useState(false);
     
     useEffect(() => {
-        if (isVisible) {
-            // Staggered delay for one-by-one streaming effect
-            const timer = setTimeout(() => {
-                setShow(true);
-            }, index * 50);
-            return () => clearTimeout(timer);
-        } else {
-            setShow(false);
-        }
+        if (!isVisible) return;
+        // Staggered delay for one-by-one streaming effect
+        const timer = setTimeout(() => {
+            setRevealed(true);
+        }, index * 50);
+        return () => {
+            clearTimeout(timer);
+            setRevealed(false);
+        };
     }, [isVisible, index]);
     
-    if (!show) {
+    if (!isVisible || !revealed) {
         return <VideoSkeleton />;
     }
     
@@ -45,15 +45,7 @@ function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: 
 // Streaming grid with staggered loading effect
 function StreamingPopularGrid({ videos, isLoading }: { videos: Video[]; isLoading: boolean }) {
     const { t } = useLanguage();
-    const [visibleVideos, setVisibleVideos] = useState<Video[]>([]);
-    const [isStreaming, setIsStreaming] = useState(false);
-    
-    useEffect(() => {
-        if (!isLoading && videos.length > 0) {
-            setIsStreaming(true);
-            setVisibleVideos(videos);
-        }
-    }, [videos, isLoading]);
+    const isStreaming = !isLoading && videos.length > 0;
     
     if (isLoading) {
         return (
@@ -76,7 +68,7 @@ function StreamingPopularGrid({ videos, isLoading }: { videos: Video[]; isLoadin
     
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {visibleVideos.map((video, index) => (
+            {videos.map((video, index) => (
                 <StreamingVideoItem 
                     key={video.id} 
                     video={video} 

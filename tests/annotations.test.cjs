@@ -1,0 +1,519 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+const ts = require("typescript");
+
+function load(relative, overrides = {}) {
+  const filename = path.resolve(__dirname, "..", relative);
+  const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const instance = new Module(filename, module);
+  instance.filename = filename;
+  instance.paths = Module._nodeModulePaths(path.dirname(filename));
+  const originalRequire = instance.require.bind(instance);
+  instance.require = id => Object.hasOwn(overrides, id) ? overrides[id] : originalRequire(id);
+  instance._compile(source, filename);
+  return instance.exports;
+}
+
+test("admin access follows verified token claims and resets on account changes", async () => {
+  const states = [];
+  let index = 0;
+  let effect;
+  let listener;
+  const previousStorage = global.localStorage;
+  global.localStorage = { setItem() {}, removeItem() {} };
+  const { AuthProvider } = load(path.join("src", "context", "auth-provider.tsx"), {
+    react: {
+      createContext: () => ({ Provider: "provider" }),
+      useEffect: fn => { effect = fn; },
+      useState: initial => {
+        const slot = index++;
+        if (!(slot in states)) states[slot] = initial;
+        return [states[slot], value => { states[slot] = value; }];
+      },
+    },
+    "@/lib/firebase": { auth: {} },
+    "firebase/auth": { onIdTokenChanged: (_auth, callback) => { listener = callback; return () => {}; } },
+  });
+  const render = () => { index = 0; return AuthProvider({ children: null }).props.value; };
+  const account = (uid, admin) => ({
+    uid, email: null, displayName: null, photoURL: null,
+    getIdTokenResult: async () => ({ claims: { admin } }),
+  });
+  try {
+    assert.equal(render().isAdmin, false);
+    const cleanup = effect();
+    for (const [claim, expected] of [[true, true], [false, false], ["true", false], [undefined, false]]) {
+      await listener(account("user", claim));
+      assert.equal(render().isAdmin, expected);
+    }
+    await listener(account("admin", true));
+    assert.equal(render().isAdmin, true);
+    let finish;
+    const pending = listener({ ...account("other", false), getIdTokenResult: () => new Promise(resolve => { finish = resolve; }) });
+    assert.equal(render().isAdmin, false);
+    await listener(null);
+    finish({ claims: { admin: true } });
+    await pending;
+    assert.equal(render().user, null);
+    assert.equal(render().isAdmin, false);
+    cleanup();
+  } finally { global.localStorage = previousStorage; }
+});
+
+test("annotation links appear only for signed-in administrators", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  let identity;
+  const wrapper = ({ children }) => React.createElement("div", null, children);
+  const overrides = {
+    "next/link": { default: ({ href, children }) => React.createElement("a", { href }, children) },
+    "next/navigation": { usePathname: () => "/" },
+    "@/context/auth-provider": { useAuth: () => identity },
+    "@/context/language-provider": { useLanguage: () => ({
+      t: { header: {}, annotation: { title: "Add", startRevision: "Edit" } }, language: "tr",
+    }) },
+    "@/components/ui/avatar": { Avatar: wrapper, AvatarFallback: wrapper, AvatarImage: () => null },
+    "@/components/ui/button": { Button: wrapper },
+    "@/components/ui/dropdown-menu": Object.fromEntries([
+      "DropdownMenu", "DropdownMenuContent", "DropdownMenuItem", "DropdownMenuLabel",
+      "DropdownMenuSeparator", "DropdownMenuTrigger",
+    ].map(key => [key, wrapper])),
+    "@/lib/utils": { cn: () => "" },
+    "../logo": { Logo: () => null },
+    "@/hooks/use-activity-logger": { useActivityLogger: () => ({ logClick() {} }) },
+    "@/lib/constants": { CATEGORY_EMOJIS: {} },
+    "lucide-react": { LogOut: () => null, Star: () => null },
+  };
+  const { Header } = load(path.join("src", "components", "layout", "header.tsx"), overrides);
+  const { VideoDetailHeader } = load(path.join("src", "app", "(app)", "video", "[slug]", "video-detail-header.tsx"), overrides);
+  for (const [user, loading, isAdmin, expected] of [
+    [null, false, false, 0],
+    [{ uid: "member" }, false, false, 0],
+    [{ uid: "admin" }, true, true, 0],
+    [{ uid: "admin" }, false, true, 2],
+  ]) {
+    identity = { user, loading, isAdmin };
+    const header = renderToStaticMarkup(React.createElement(Header));
+    assert.equal((header.match(/href="\/annotate"/g) || []).length, expected);
+    const detail = renderToStaticMarkup(React.createElement(VideoDetailHeader, { video: { tweet_id: "123", title: "Test" } }));
+    assert.equal(detail.includes('href="/annotate/123"'), expected > 0);
+  }
+});
+
+test("annotation proxy only forwards allowlisted authenticated requests", async () => {
+  const { NextRequest } = require("next/server");
+  const { GET, POST, PUT } = load(path.join("src", "app", "api", "annotations", "[...path]", "route.ts"));
+  const context = value => ({ params: Promise.resolve({ path: value.split("/") }) });
+  const previousFetch = global.fetch;
+  const previousBase = process.env.API_BASE_URL;
+  const previousPublic = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return Response.json({ values: ["cat"] });
+  };
+  try {
+    process.env.API_BASE_URL = "http://annotation-backend.invalid";
+    const anonymous = await GET(new NextRequest("http://localhost/api/annotations/me"), context("me"));
+    assert.equal(anonymous.status, 401);
+    const invalid = await POST(new NextRequest("http://localhost/api/annotations/admin/login", { method: "POST" }), context("admin/login"));
+    assert.equal(invalid.status, 404);
+    assert.equal(calls.length, 0);
+    const headers = { Authorization: "Bearer test-token", "Content-Type": "application/json" };
+    const result = await GET(new NextRequest("http://localhost/api/annotations/vocabulary?field=tags&q=cat", { headers }), context("vocabulary"));
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    assert.equal(calls[0].url, "http://annotation-backend.invalid/api/annotations/vocabulary?field=tags&q=cat");
+    assert.equal(calls[0].options.headers.Authorization, "Bearer test-token");
+    const saved = await PUT(new NextRequest("http://localhost/api/annotations/drafts/123", {
+      method: "PUT", headers, body: JSON.stringify({ revision: 1 }),
+    }), context("drafts/123"));
+    assert.equal(saved.status, 200);
+    assert.deepEqual(JSON.parse(calls[1].options.body), { revision: 1 });
+    const oversized = await PUT(new NextRequest("http://localhost/api/annotations/drafts/123", {
+      method: "PUT", headers, body: "x".repeat(64001),
+    }), context("drafts/123"));
+    assert.equal(oversized.status, 413);
+    assert.equal(calls.length, 2);
+    const catalog = await GET(new NextRequest("http://localhost/api/annotations/catalog?page=2&q=cat%20%26%20dog", { headers }), context("catalog"));
+    assert.equal(catalog.status, 200);
+    assert.equal(calls[2].url, "http://annotation-backend.invalid/api/annotations/catalog?page=2&q=cat%20%26%20dog");
+    assert.equal(calls[2].options.headers.Authorization, headers.Authorization);
+    assert.equal(catalog.headers.get("cache-control"), "no-store");
+    const suggested = await POST(new NextRequest("http://localhost/api/annotations/suggestions", {
+      method: "POST", headers, body: JSON.stringify({ tweet_id: "123", text: "kedi" }),
+    }), context("suggestions"));
+    assert.equal(suggested.status, 200);
+    assert.equal(calls[3].url, "http://annotation-backend.invalid/api/annotations/suggestions");
+    assert.deepEqual(JSON.parse(calls[3].options.body), { tweet_id: "123", text: "kedi" });
+    global.fetch = async () => Response.json({ detail: "Revision conflict" }, { status: 409 });
+    const conflict = await PUT(new NextRequest("http://localhost/api/annotations/drafts/123", {
+      method: "PUT", headers, body: JSON.stringify({ revision: 1 }),
+    }), context("drafts/123"));
+    assert.equal(conflict.status, 409);
+    assert.deepEqual(await conflict.json(), { detail: "Revision conflict" });
+    delete process.env.API_BASE_URL;
+    delete process.env.NEXT_PUBLIC_API_BASE_URL;
+    const unavailable = await GET(new NextRequest("http://localhost/api/annotations/me", { headers }), context("me"));
+    assert.equal(unavailable.status, 503);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousBase === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousBase;
+    if (previousPublic === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL; else process.env.NEXT_PUBLIC_API_BASE_URL = previousPublic;
+  }
+});
+
+test("annotation client validates responses, preserves IDs and surfaces conflicts", async () => {
+  const identity = { currentUser: null };
+  const { annotationApi, AnnotationRequestError } = load(path.join("src", "lib", "annotations.ts"), { "@/lib/firebase": { auth: identity } });
+  await assert.rejects(annotationApi.me(), error => error instanceof AnnotationRequestError && error.status === 401);
+  identity.currentUser = { getIdToken: async () => "firebase-id-token" };
+  const previousFetch = global.fetch;
+  const calls = [];
+  try {
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return Response.json({ tweet_id: "18446744073709551615" });
+    };
+    const resolved = await annotationApi.resolve("18446744073709551615");
+    assert.equal(resolved.tweet_id, "18446744073709551615");
+    assert.equal(calls[0].options.headers.Authorization, "Bearer firebase-id-token");
+    assert.deepEqual(JSON.parse(calls[0].options.body), { input: "18446744073709551615" });
+    global.fetch = async () => Response.json({ tweet_id: 123 });
+    await assert.rejects(annotationApi.resolve("123"), /invalid response/);
+    global.fetch = async () => Response.json({ detail: "Revision conflict" }, { status: 409 });
+    await assert.rejects(annotationApi.publish("id", 1), error => error instanceof AnnotationRequestError && error.status === 409 && error.message === "Revision conflict");
+  } finally { global.fetch = previousFetch; }
+});
+
+test("admin editor publishes immediately and can start a new revision", async () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const copy = load(path.join("src", "lib", "annotation-copy.ts")).annotationCopy.en;
+  const empty = { title: "", content: "", people: [], tags: [], program: "", music: "", animal: "", sport: "" };
+  const slots = [];
+  let index = 0;
+  let effects = [];
+  let buttons = [];
+  let form;
+  const calls = [];
+  const hook = initial => {
+    const slot = index++;
+    if (!(slot in slots)) slots[slot] = initial;
+    return [slots[slot], value => { slots[slot] = typeof value === "function" ? value(slots[slot]) : value; }];
+  };
+  let current = null;
+  const { AnnotationEditor } = load(path.join("src", "components", "annotations", "annotation-editor.tsx"), {
+    react: {
+      useState: hook,
+      useRef: initial => hook({ current: initial })[0],
+      useCallback: fn => fn,
+      useEffect: fn => { effects.push(fn); },
+    },
+    "next/link": { default: ({ children }) => React.createElement("a", null, children) },
+    "./annotation-fields": { AnnotationFieldsForm: props => { form = props; return null; } },
+    "./annotation-preview": { AnnotationPreview: () => null },
+    "./annotation-shell": { AnnotationError: ({ message }) => React.createElement("p", null, message) },
+    "./annotation-suggestions": { AnnotationSuggestions: () => null },
+    "next/navigation": { useRouter: () => ({ push: () => {} }) },
+    "@/components/ui/input": { Input: () => null },
+    "@/components/ui/button": { Button: props => { buttons.push(props); return React.createElement("button", null, props.children); } },
+    "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
+    "@/lib/annotations": {
+      emptyAnnotation: empty,
+      AnnotationRequestError: class extends Error {},
+      annotationApi: {
+        editor: async () => ({ tweet_id: "123", published: null, contribution: null }),
+        save: async (id, fields, revision) => {
+          calls.push({ action: "save", id, fields, revision });
+          current = { id: "contribution", fields, status: "draft", revision: (revision ?? 0) + 1 };
+          return current;
+        },
+        publish: async (id, revision) => {
+          calls.push({ action: "publish", id, revision });
+          current = { ...current, status: "approved", revision: revision + 1 };
+          return current;
+        },
+      },
+    },
+  });
+  const render = () => {
+    index = 0; effects = []; buttons = [];
+    return renderToStaticMarkup(React.createElement(AnnotationEditor, { tweetId: "123" }));
+  };
+  render();
+  effects[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  render();
+  await buttons.find(button => button.children === copy.submit).onClick();
+  render();
+  assert.equal(form.titleError, copy.required);
+  assert.equal(calls.length, 0);
+  form.onChange({ ...empty, title: "First" });
+  render();
+  assert.equal(form.titleError, "");
+  await buttons.find(button => button.children === copy.submit).onClick();
+  assert.match(render(), /saved to the database and published/);
+  assert.equal(form.disabled, true);
+  buttons.find(button => button.children === copy.startRevision).onClick();
+  render();
+  assert.equal(form.disabled, false);
+  assert.equal(form.fields.title, "First");
+  form.onChange({ ...empty, title: "Second" });
+  render();
+  await buttons.find(button => button.children === copy.submit).onClick();
+  render();
+  assert.equal(form.disabled, true);
+  assert.deepEqual(calls.map(call => call.action), ["save", "publish", "save", "publish"]);
+  assert.deepEqual(calls.filter(call => call.action === "save").map(call => call.revision), [null, 2]);
+});
+
+test("editor prefills current published fields but restores unpublished drafts first", async () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const copy = load(path.join("src", "lib", "annotation-copy.ts")).annotationCopy.en;
+  const base = { title: "Current published title", content: "Dialogue", people: ["Person"], tags: ["Tag"], program: "Show", music: "Song", animal: "Cat", sport: "Sport" };
+  for (const status of [null, "draft", "pending", "approved", "rejected"]) {
+    const slots = [];
+    let index = 0;
+    let effects = [];
+    let form;
+    const contribution = status ? { id: "c", revision: 1, status, fields: { ...base, title: "My private version" } } : null;
+    const hook = initial => {
+      const slot = index++;
+      if (!(slot in slots)) slots[slot] = initial;
+      return [slots[slot], value => { slots[slot] = typeof value === "function" ? value(slots[slot]) : value; }];
+    };
+    const { AnnotationEditor } = load(path.join("src", "components", "annotations", "annotation-editor.tsx"), {
+      react: { useState: hook, useRef: initial => hook({ current: initial })[0], useCallback: fn => fn, useEffect: fn => { effects.push(fn); } },
+      "next/link": { default: ({ children }) => React.createElement("a", null, children) },
+      "./annotation-fields": {
+        AnnotationFieldsForm: props => { form = props; return null; },
+      },
+      "./annotation-preview": { AnnotationPreview: () => null },
+      "./annotation-shell": { AnnotationError: () => null },
+      "./annotation-suggestions": { AnnotationSuggestions: () => null },
+      "next/navigation": { useRouter: () => ({ push: () => {} }) },
+      "@/components/ui/input": { Input: () => null },
+      "@/components/ui/button": { Button: ({ children }) => React.createElement("button", null, children) },
+      "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
+      "@/lib/annotations": { emptyAnnotation: base, annotationApi: { editor: async () => ({ published: base, contribution }) } },
+    });
+    const render = () => { index = 0; effects = []; return renderToStaticMarkup(React.createElement(AnnotationEditor, { tweetId: "123" })); };
+    render(); effects[0]();
+    await new Promise(resolve => setImmediate(resolve));
+    const html = render();
+    const expected = status === "draft" || status === "pending" ? contribution.fields : base;
+    assert.deepEqual(form.fields, expected);
+    assert.ok(html.includes(copy.editTitle));
+    assert.equal(html.includes(copy.draftRestored), status === "draft" || status === "pending");
+  }
+});
+
+test("annotation form shows contextual fields inline in the same form", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const copy = load(path.join("src", "lib", "annotation-copy.ts")).annotationCopy.en;
+  const { AnnotationFieldsForm } = load(path.join("src", "components", "annotations", "annotation-fields.tsx"), {
+    "lucide-react": { X: () => null },
+    "@/components/ui/input": { Input: props => React.createElement("input", props) },
+    "@/components/ui/textarea": { Textarea: props => React.createElement("textarea", props) },
+    "@/components/ui/label": { Label: ({ children, ...props }) => React.createElement("label", props, children) },
+    "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
+    "@/lib/annotations": { annotationApi: {} },
+  });
+  const fields = { title: "T", content: "", people: [], tags: [], program: "Show", music: "Song", sport: "", animal: "" };
+  const html = renderToStaticMarkup(React.createElement(AnnotationFieldsForm, { fields, onChange() {} }));
+  assert.ok(!html.includes("<details"));
+  for (const field of ["title", "content", "tags", "people", "program", "music", "sport", "animal"]) {
+    assert.ok(html.includes(`data-field="${field}"`), field);
+  }
+  assert.ok(html.includes('value="Show"') && html.includes('value="Song"'));
+  for (const label of [copy.details, copy.program, copy.music, copy.sport, copy.animal]) assert.ok(html.includes(label));
+});
+
+test("catalog client validates response and forwards search and page through the proxy", async () => {
+  const previousFetch = global.fetch;
+  const { annotationApi } = load(path.join("src", "lib", "annotations.ts"), {
+    "@/lib/firebase": { auth: { currentUser: { getIdToken: async () => "test-id-token" } } },
+  });
+  try {
+    global.fetch = async (url, options) => {
+      const query = new URL(url, "http://localhost").searchParams;
+      assert.equal(query.get("q"), "cat & dog");
+      assert.equal(query.get("page"), "2");
+      assert.equal(options.cache, "no-store");
+      return Response.json({
+        items: [1793275200, null].map(inserted_at => ({
+          id: String(inserted_at), tweet_id: "1942141071560937982",
+          fields: { title: "Legacy", content: "", people: [], tags: [], program: "", music: "", animal: "", sport: "" },
+          tweet_state: "active", updated_at: null, inserted_at,
+        })),
+        total: 25, total_pages: 2, page_size: 20, page: 2, has_more: false,
+      });
+    };
+    const catalog = await annotationApi.catalog(2, "cat & dog");
+    assert.equal(catalog.total, 25);
+    assert.equal(catalog.items[0].inserted_at, 1793275200);
+    assert.equal(catalog.items[1].inserted_at, null);
+    global.fetch = async () => Response.json({ items: [], total: 25 });
+    await assert.rejects(annotationApi.catalog(1), /invalid response/);
+    global.fetch = async () => Response.json({ detail: "Admin required" }, { status: 403 });
+    await assert.rejects(annotationApi.catalog(1), error => error.status === 403);
+  } finally { global.fetch = previousFetch; }
+});
+
+test("suggestions client posts the tweet text and validates the response", async () => {
+  const previousFetch = global.fetch;
+  const { annotationApi } = load(path.join("src", "lib", "annotations.ts"), {
+    "@/lib/firebase": { auth: { currentUser: { getIdToken: async () => "test-id-token" } } },
+  });
+  try {
+    const values = { people: ["Kemal Sunal"], tags: ["şaşkın"], program: ["Show"], music: [], animal: [], sport: [] };
+    global.fetch = async (url, options) => {
+      assert.match(String(url), /\/api\/annotations\/suggestions$/);
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { tweet_id: "123", text: "kedi şaşırıyor" });
+      return Response.json({ values, available: true, sources: 4 });
+    };
+    const result = await annotationApi.suggestions("123", "kedi şaşırıyor");
+    assert.deepEqual(result.values.tags, ["şaşkın"]);
+    assert.equal(result.sources, 4);
+    global.fetch = async () => Response.json({ values: { tags: [] } });
+    await assert.rejects(annotationApi.suggestions("123", "kedi"), /invalid response/);
+  } finally { global.fetch = previousFetch; }
+});
+
+test("chip helpers split pasted lists and merge without case-insensitive duplicates", () => {
+  const React = require("react");
+  const copy = load(path.join("src", "lib", "annotation-copy.ts")).annotationCopy.en;
+  const { splitValues, mergeValues } = load(path.join("src", "components", "annotations", "annotation-fields.tsx"), {
+    "lucide-react": { X: () => null },
+    "@/components/ui/input": { Input: props => React.createElement("input", props) },
+    "@/components/ui/textarea": { Textarea: props => React.createElement("textarea", props) },
+    "@/components/ui/label": { Label: ({ children, ...props }) => React.createElement("label", props, children) },
+    "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
+    "@/lib/annotations": { annotationApi: {} },
+  });
+  assert.deepEqual(splitValues(" kedi, köpek\nİstanbul ,, "), ["kedi", "köpek", "İstanbul"]);
+  assert.deepEqual(mergeValues(["Kedi", "istanbul"], ["kedi", "İSTANBUL", "Köpek"]), ["Kedi", "istanbul", "Köpek"]);
+  assert.equal(mergeValues([], Array.from({ length: 40 }, (_, i) => `tag${i}`)).length, 25);
+  assert.deepEqual(mergeValues([], ["x".repeat(101), "ok"]), ["ok"]);
+});
+
+test("published labels display both legacy scalar and array annotations", () => {
+  const { videoLabels } = load(path.join("src", "lib", "video-labels.ts"));
+  assert.deepEqual(videoLabels("Kedi"), ["Kedi"]);
+  assert.deepEqual(videoLabels(["Futbol", "Basketbol"]), ["Futbol", "Basketbol"]);
+  assert.deepEqual(videoLabels("-"), []);
+  assert.deepEqual(videoLabels(""), []);
+  assert.deepEqual(videoLabels(undefined), []);
+});
+
+test("latest-video clients use has_more without total and reject failed or malformed responses", async () => {
+  const previousFetch = global.fetch;
+  const videoLabels = load(path.join("src", "lib", "video-labels.ts"));
+  const backendHeaders = load(path.join("src", "lib", "backend-headers.ts"));
+  const overrides = {
+    "./utils": { getCookie: () => undefined },
+    "./video-labels": videoLabels,
+    "./backend-headers": backendHeaders,
+    "next/headers": {
+      cookies: async () => ({ get: () => undefined }),
+      headers: async () => new Headers({ "X-Forwarded-For": "203.0.113.7" }),
+    },
+    react: { cache: fn => fn },
+  };
+  try {
+    for (const filename of ["api.ts", "api-server.ts"]) {
+      const { getLastAddedVideos } = load(path.join("src", "lib", filename), overrides);
+      for (const hasMore of [true, false]) {
+        global.fetch = async (url, options) => {
+          const body = JSON.parse(options.body);
+          assert.deepEqual(body.d ?? body, { page: 2, limit: 12 });
+          if (filename === "api-server.ts") {
+            assert.equal(new Headers(options.headers).get("x-forwarded-for"), "203.0.113.7");
+          }
+          return Response.json({
+            videos: [{ tweet_id: "18446744073709551615", title: "Test", url: "https://x.com" }],
+            has_more: hasMore,
+          });
+        };
+        const result = await getLastAddedVideos(2, 12);
+        assert.equal(result.hasMore, hasMore);
+        assert.equal(result.videos[0].tweet_id, "18446744073709551615");
+      }
+      for (const payload of [{ videos: [], total: 25 }, { videos: [], has_more: "true" }, { has_more: false }]) {
+        global.fetch = async () => Response.json(payload);
+        await assert.rejects(getLastAddedVideos(), /Latest videos request failed/);
+      }
+      global.fetch = async () => Response.json({ detail: "Offline" }, { status: 503 });
+      await assert.rejects(getLastAddedVideos(), /Latest videos request failed/);
+    }
+  } finally { global.fetch = previousFetch; }
+});
+
+test("random videos stay uncached without conflicting revalidation", async () => {
+  const previousFetch = global.fetch;
+  const calls = [];
+  const { getRandomVideo } = load(path.join("src", "lib", "api-server.ts"), {
+    "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+    "./backend-headers": load(path.join("src", "lib", "backend-headers.ts")),
+    "next/headers": {
+      cookies: async () => ({ get: () => undefined }),
+      headers: async () => new Headers(),
+    },
+    react: { cache: fn => fn },
+  });
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return Response.json({ tweet_id: String(calls.length), title: "Test", url: "https://x.com" });
+  };
+  try {
+    assert.equal((await getRandomVideo()).tweet_id, "1");
+    assert.equal((await getRandomVideo()).tweet_id, "2");
+    assert.equal(calls.length, 2);
+    for (const { url, options } of calls) {
+      assert.ok(url.endsWith("/api/get_random_reaction"));
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.next, undefined);
+    }
+  } finally { global.fetch = previousFetch; }
+});
+
+test("public proxies preserve visitor forwarding and pagination metadata", async () => {
+  const { NextRequest } = require("next/server");
+  const forwarding = load(path.join("src", "lib", "backend-headers.ts"));
+  const previousFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return Response.json({ videos: [], has_more: true });
+  };
+  try {
+    for (const folder of ["_", "", "new_videos", "videos", "video_details", "download_link", "popular_videos", "similar_videos", "suggestions", "random_video"]) {
+      const route = load(path.join("src", "app", "api", folder, "route.ts"), {
+        "@/lib/backend-headers": forwarding,
+      });
+      const method = folder === "random_video" ? "GET" : "POST";
+      const response = await route[method](new NextRequest(`http://localhost/api/${folder}`, {
+        method,
+        headers: { "X-Forwarded-For": "198.51.100.1, 203.0.113.7", "X-Session-Id": "analytics-only" },
+        ...(method === "POST" ? { body: JSON.stringify({ a: "nv", d: { page: 2, limit: 12 } }) } : {}),
+      }));
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).has_more, true);
+      const call = calls.at(-1);
+      assert.equal(call.options.headers["X-Forwarded-For"], "198.51.100.1, 203.0.113.7");
+      assert.equal(call.options.headers["X-Session-Id"], "analytics-only");
+      if (["", "_", "new_videos"].includes(folder)) assert.ok(call.url.endsWith("/api/new_videos"));
+    }
+    assert.deepEqual(forwarding.backendHeaders(new Headers()), { "Content-Type": "application/json" });
+    assert.equal(forwarding.backendHeaders(new Headers({ "X-Real-IP": "made-up" }))["X-Forwarded-For"], undefined);
+  } finally { global.fetch = previousFetch; }
+});

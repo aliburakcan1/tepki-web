@@ -3,15 +3,22 @@
 import type { Video } from "@/lib/types";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import Link from "next/link";
+import { useLanguage } from "@/context/language-provider";
+import { useAuth } from "@/context/auth-provider";
 
 interface VideoDetailHeaderProps {
     video: Video;
 }
 
 export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
+    const { t } = useLanguage();
+    const { user, loading, isAdmin } = useAuth();
     return (
         <>
             <h1 className="font-headline text-2xl md:text-3xl font-bold mb-4">{video.title}</h1>
+            {user && !loading && isAdmin && <Link href={`/annotate/${video.tweet_id}`} className="inline-block text-sm text-primary underline mb-4">
+                {t.annotation.startRevision}
+            </Link>}
 
             {/* Video Metadata */}
             <div className="flex flex-wrap gap-2 mb-4 text-sm text-muted-foreground">

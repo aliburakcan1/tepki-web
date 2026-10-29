@@ -7,7 +7,7 @@ import {
     GoogleAuthProvider, 
 } from '@/lib/firebase';
 import { 
-    onAuthStateChanged,
+    onIdTokenChanged,
     signInWithPopup,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
@@ -16,11 +16,11 @@ import {
     User as FirebaseUser
 } from 'firebase/auth';
 import type { User } from '@/lib/types';
-import { Skeleton } from '@/components/ui/skeleton';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  isAdmin: boolean;
   signInWithGoogle: () => Promise<void>;
   signUp: (email: string, password: string, nickname: string) => Promise<void>;
   logIn: (email: string, password: string) => Promise<void>;
@@ -32,9 +32,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [adminUid, setAdminUid] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    let revision = 0;
+    const unsubscribe = onIdTokenChanged(auth, async (firebaseUser) => {
+        const currentRevision = ++revision;
+        setAdminUid(null);
+        setLoading(true);
         if (firebaseUser) {
             const { uid, email, displayName, photoURL } = firebaseUser;
             const profileData: User = {
@@ -45,15 +50,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             };
             setUser(profileData);
             localStorage.setItem('tepki_user', JSON.stringify(profileData));
+            try {
+                const token = await firebaseUser.getIdTokenResult();
+                if (currentRevision === revision && token.claims.admin === true) {
+                    setAdminUid(uid);
+                }
+            } catch (error) {
+                console.error('Unable to verify administrator permissions', error);
+            }
         } else {
             setUser(null);
             localStorage.removeItem('tepki_user');
         }
-        setLoading(false);
+        if (currentRevision === revision) setLoading(false);
     });
 
     // Cleanup subscription on unmount
-    return () => unsubscribe();
+    return () => { revision++; unsubscribe(); };
   }, []);
 
   const handleAuthSuccess = (firebaseUser: FirebaseUser, nickname?: string) => {
@@ -91,7 +104,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logIn = async (email: string, password: string) => {
     try {
         const result = await signInWithEmailAndPassword(auth, email, password);
-        // The onAuthStateChanged listener will handle setting the user state.
+        // The token listener updates the profile and permissions.
     } catch (error) {
         throw error;
     }
@@ -99,14 +112,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logOut = async () => {
     await signOut(auth);
-    // The onAuthStateChanged listener will handle clearing the user state.
+    // The token listener clears the profile and permissions.
   };
 
-  const value = { user, loading, signInWithGoogle, signUp, logIn, logOut };
+  const isAdmin = !loading && user !== null && adminUid === user.uid;
+  const value = { user, loading, isAdmin, signInWithGoogle, signUp, logIn, logOut };
 
+  // Render children immediately so pages are server-rendered (and notFound() yields a real 404);
+  // auth-dependent consumers gate on `loading` themselves.
   return (
     <AuthContext.Provider value={value}>
-      {loading ? <LoadingScreen /> : children}
+      {children}
     </AuthContext.Provider>
   );
 };
@@ -118,14 +134,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
-const LoadingScreen = () => (
-    <div className="w-full h-screen flex items-center justify-center bg-background">
-        <div className="w-full max-w-md p-8 space-y-4">
-            <Skeleton className="h-12 w-1/2 mx-auto" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-10 w-full mt-4" />
-        </div>
-    </div>
-)

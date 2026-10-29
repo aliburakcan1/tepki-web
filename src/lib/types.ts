@@ -34,6 +34,34 @@ export interface Tag {
 export interface VideoResponse {
   videos: Video[];
   total: number;
+  has_more?: boolean;
+  total_is_exact?: boolean;
+  search_backend?: 'qdrant' | 'mongodb';
+  fallback_used?: boolean;
+}
+
+export interface LatestVideoResponse {
+  videos: Video[];
+  has_more: boolean;
+}
+
+export interface SimilarVideoResult {
+  videos: Video[];
+  total: number;
+  has_more?: boolean;
+  total_is_exact?: boolean;
+  search_backend?: 'qdrant' | 'mongodb';
+  fallback_used: boolean;
+}
+
+export interface SearchVideoResult {
+  videos: Video[];
+  hasMore: boolean;
+  total: number;
+  has_more: boolean;
+  total_is_exact?: boolean;
+  search_backend?: 'qdrant' | 'mongodb';
+  fallback_used: boolean;
 }
 
 export interface SuggestionResponse {

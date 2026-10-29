@@ -4,7 +4,8 @@
 
 
 import { getCookie } from './utils';
-import type { Video, Tag, VideoResponse, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
+import { videoLabels } from './video-labels';
+import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
 const USER_ID_COOKIE = 'tepki_user_id';
 
@@ -61,23 +62,35 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
     author: apiVideo.author || 'Unknown Author',
     people: Array.isArray(apiVideo.people) ? apiVideo.people : [],
     program: apiVideo.program || undefined,
-    music: Array.isArray(apiVideo.music) ? apiVideo.music : (typeof apiVideo.music === 'string' && apiVideo.music ? [apiVideo.music] : []),
-    animal: Array.isArray(apiVideo.animal) ? apiVideo.animal : [],
-    sport: Array.isArray(apiVideo.sport) ? apiVideo.sport : [],
+    music: videoLabels(apiVideo.music),
+    animal: videoLabels(apiVideo.animal),
+    sport: videoLabels(apiVideo.sport),
     has_more_reacts: apiVideo.has_more_reacts,
     score: apiVideo.score,
   };
 }
 
 
-export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
+export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<SearchVideoResult> => {
   const response: VideoResponse | null = await fetchFromAPI('vs', { query, page, limit });
-  if (!response) return { videos: [], hasMore: false };
+  if (!response || !Array.isArray(response.videos) || typeof response.total !== 'number') {
+    throw new Error('Video search failed');
+  }
 
   const videos = response.videos.map(transformVideo);
-  const hasMore = (page * limit) < response.total;
+  const hasMore = typeof response.has_more === 'boolean'
+    ? response.has_more
+    : (page * limit) < response.total;
 
-  return { videos, hasMore };
+  return {
+    videos,
+    hasMore,
+    total: response.total,
+    has_more: hasMore,
+    total_is_exact: response.total_is_exact,
+    search_backend: response.search_backend,
+    fallback_used: response.fallback_used === true,
+  };
 };
 
 export const getPopularVideos = async (days: number = 7, limit: number = 12): Promise<Video[]> => {
@@ -93,11 +106,12 @@ export const getRandomVideo = async (): Promise<Video | null> => {
 };
 
 export const getLastAddedVideos = async (page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
-  const response: VideoResponse | null = await fetchFromAPI('nv', { page, limit });
-  if (!response) return { videos: [], hasMore: false };
+  const response: LatestVideoResponse | null = await fetchFromAPI('nv', { page, limit });
+  if (!response || !Array.isArray(response.videos) || typeof response.has_more !== 'boolean') {
+    throw new Error('Latest videos request failed');
+  }
   const videos = response.videos.map(transformVideo);
-  const hasMore = (page * limit) < response.total;
-  return { videos, hasMore };
+  return { videos, hasMore: response.has_more };
 };
 
 export const getVideoDetails = async (id: string): Promise<Video | undefined> => {
@@ -106,10 +120,19 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
   return transformVideo(response);
 };
 
-export const getSimilarVideos = async (id: string, limit: number = 6): Promise<Video[]> => {
-  const response: { videos: any[] } | null = await fetchFromAPI('sv', { tweet_id: id, limit });
-  if (!response || !response.videos) return [];
-  return response.videos.map(transformVideo);
+export const getSimilarVideos = async (id: string, limit: number = 6): Promise<SimilarVideoResult> => {
+  const response: { videos: any[]; total: number; has_more?: boolean; total_is_exact?: boolean; search_backend?: 'qdrant' | 'mongodb'; fallback_used?: boolean } | null = await fetchFromAPI('sv', { tweet_id: id, limit });
+  if (!response || !Array.isArray(response.videos) || typeof response.total !== 'number') {
+    throw new Error('Similar videos request failed');
+  }
+  return {
+    videos: response.videos.map(transformVideo),
+    total: response.total,
+    has_more: response.has_more,
+    total_is_exact: response.total_is_exact,
+    search_backend: response.search_backend,
+    fallback_used: response.fallback_used === true,
+  };
 };
 
 

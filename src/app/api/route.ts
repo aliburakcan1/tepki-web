@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { backendHeaders } from '@/lib/backend-headers';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -8,7 +9,7 @@ const ACTION_MAP: Record<string, string> = {
   'dl': '/api/get_download_link',
   'pv': '/api/get_popular_reactions',
   'rv': '/api/get_random_reaction',
-  'nv': '/api/get_new_reactions',
+  'nv': '/api/new_videos',
   'sv': '/api/get_similar_reactions',
   'sg': '/api/get_suggestions',
   'vs': '/api/search_reactions',
@@ -30,10 +31,7 @@ export async function POST(request: NextRequest) {
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Session-Id': request.headers.get('X-Session-Id') || '',
-      },
+      headers: backendHeaders(request.headers),
       body: JSON.stringify(d || {}),
     });
 
@@ -70,10 +68,7 @@ export async function GET(request: NextRequest) {
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Session-Id': request.headers.get('X-Session-Id') || '',
-      },
+      headers: backendHeaders(request.headers),
     });
 
     if (!response.ok) {

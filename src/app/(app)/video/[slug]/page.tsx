@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: VideoPageProps): Promise<Meta
     const video = await getVideoBySlug(slug);
 
     if (!video) {
-        return { title: "Video Not Found" };
+        notFound();
     }
 
     return {
@@ -38,7 +38,7 @@ async function SimilarVideosLoader({ slug }: { slug: string }) {
     const video = await getVideoBySlug(slug);
     if (!video) return null;
     const similarVideos = await getSimilarVideos(video.tweet_id, 8);
-    return <SimilarVideos videos={similarVideos} />;
+    return <SimilarVideos videos={similarVideos.videos} fallbackUsed={similarVideos.fallback_used} />;
 }
 
 function VideoDetailHeaderSkeleton() {
@@ -101,6 +101,10 @@ async function VideoDetailHeaderLoader({ slug }: { slug: string }) {
 
 export default async function VideoPage({ params }: VideoPageProps) {
     const { slug } = await params;
+    // Resolve before streaming starts so unknown slugs return a real 404 status
+    if (!(await getVideoBySlug(slug))) {
+        notFound();
+    }
 
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8 animate-in fade-in duration-200">
@@ -124,4 +128,3 @@ export default async function VideoPage({ params }: VideoPageProps) {
         </div>
     );
 }
-

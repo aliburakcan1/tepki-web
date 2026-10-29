@@ -12,21 +12,21 @@ import { VideoSkeleton } from "@/components/twitter-video-embed";
 
 // Streaming video item with staggered animation
 function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: number; isVisible: boolean }) {
-    const [show, setShow] = useState(false);
+    const [revealed, setRevealed] = useState(false);
     
     useEffect(() => {
-        if (isVisible) {
-            // Staggered delay for one-by-one streaming effect
-            const timer = setTimeout(() => {
-                setShow(true);
-            }, index * 50);
-            return () => clearTimeout(timer);
-        } else {
-            setShow(false);
-        }
+        if (!isVisible) return;
+        // Staggered delay for one-by-one streaming effect
+        const timer = setTimeout(() => {
+            setRevealed(true);
+        }, index * 50);
+        return () => {
+            clearTimeout(timer);
+            setRevealed(false);
+        };
     }, [isVisible, index]);
     
-    if (!show) {
+    if (!isVisible || !revealed) {
         return <VideoSkeleton />;
     }
     
@@ -43,15 +43,7 @@ function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: 
 // Streaming grid for favorites
 function StreamingFavoritesGrid({ videos, isLoading }: { videos: Video[]; isLoading: boolean }) {
     const { t } = useLanguage();
-    const [isStreaming, setIsStreaming] = useState(false);
-    
-    useEffect(() => {
-        if (!isLoading && videos.length > 0) {
-            setIsStreaming(true);
-        } else {
-            setIsStreaming(false);
-        }
-    }, [videos, isLoading]);
+    const isStreaming = !isLoading && videos.length > 0;
     
     if (isLoading) {
         return (
@@ -85,7 +77,7 @@ export default function FavoritesPage() {
     const { user, loading } = useAuth();
     const { t } = useLanguage();
     const router = useRouter();
-    const { getFavoriteVideos } = useFavorites();
+    const { favoritesLoaded, getFavoriteVideos } = useFavorites();
     const [videos, setVideos] = useState<Video[]>([]);
     const [isFetching, setIsFetching] = useState(true);
 
@@ -96,13 +88,15 @@ export default function FavoritesPage() {
     }, [user, loading, router]);
 
     useEffect(() => {
-        if (user) {
-            getFavoriteVideos().then(favVideos => {
-                setVideos(favVideos);
-                setIsFetching(false);
-            });
-        }
-    }, [user, getFavoriteVideos]);
+        if (!user || !favoritesLoaded) return;
+        let active = true;
+        getFavoriteVideos().then(favVideos => {
+            if (!active) return;
+            setVideos(favVideos);
+            setIsFetching(false);
+        });
+        return () => { active = false; };
+    }, [user, favoritesLoaded, getFavoriteVideos]);
 
     if (loading || !user) {
         return <VideoGrid isLoading={true} videos={[]} />;

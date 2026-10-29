@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore, ReactNode } from 'react';
 import { translations, Language } from '@/lib/translations';
 
 type TranslationObject = typeof translations['tr'];
@@ -13,34 +13,36 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const resolveInitialLanguage = () => {
-    if (typeof window === 'undefined') {
-      return 'tr';
-    }
-    const stored = window.localStorage.getItem('language') as Language | null;
-    return stored === 'tr' || stored === 'en' ? stored : 'tr';
+const STORAGE_KEY = 'language';
+const CHANGE_EVENT = 'tepki-language-change';
+
+function subscribe(onChange: () => void) {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) onChange();
   };
+  window.addEventListener('storage', handleStorage);
+  window.addEventListener(CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', handleStorage);
+    window.removeEventListener(CHANGE_EVENT, onChange);
+  };
+}
 
-  const [language, setLanguageState] = useState<Language>(resolveInitialLanguage); // Turkish as default
+function getSnapshot(): Language {
+  return window.localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'tr';
+}
 
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === 'language') {
-        const newLanguage = event.newValue as Language | null;
-        if (newLanguage === 'tr' || newLanguage === 'en') {
-          setLanguageState(newLanguage);
-        }
-      }
-    };
+// Server render and hydration always use Turkish (the default), avoiding hydration mismatches
+function getServerSnapshot(): Language {
+  return 'tr';
+}
 
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const language = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
-    localStorage.setItem('language', lang);
+    localStorage.setItem(STORAGE_KEY, lang);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   };
 
   const t = translations[language];

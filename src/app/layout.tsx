@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import './globals.css';
 import { AuthProvider } from '@/context/auth-provider';
 import { LanguageProvider } from '@/context/language-provider';
@@ -36,7 +37,9 @@ export default function RootLayout({
       <body className={cn(inter.variable, spaceGrotesk.variable, 'font-body antialiased min-h-screen flex flex-col')}>
         <AuthProvider>
           <LanguageProvider>
-            <ActivityTracker />
+            <Suspense fallback={null}>
+              <ActivityTracker />
+            </Suspense>
             {children}
             <Toaster />
           </LanguageProvider>

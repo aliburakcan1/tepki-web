@@ -3,7 +3,8 @@
 ## Core Features:
 
 - Firebase Authentication: User authentication via Firebase, including email/password and Google login with nickname support.
-- Video Search: Search and display videos via a mocked API, with support for pagination and query parameters.
+- Video Search: Search and display videos with support for pagination and query parameters.
+- Search results include a `has_more` pagination flag and backend metadata; totals may be approximate, and keyword fallback is disclosed when semantic search is unavailable.
 - Favorite Videos: Allow logged-in users to add and manage favorite videos on their profile page, implementing optimistic UI updates.
 - Content Pages: Display popular, random, and recently added videos.
 - Video Card Integration: Embed video from the the Twitter API using publish.twitter.com, with supporting metadata fetched from the mock API.

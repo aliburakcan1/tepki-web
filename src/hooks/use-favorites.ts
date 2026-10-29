@@ -40,8 +40,9 @@ const migrateFavoritesToFirestore = async (userId: string, favorites: string[]) 
 };
 
 export const useFavorites = () => {
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+    const [loadedFor, setLoadedFor] = useState<string | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -64,6 +65,7 @@ export const useFavorites = () => {
         const unsubscribe = onSnapshot(
             userFavoritesRef,
             (docSnapshot) => {
+                setLoadedFor(user.uid);
                 if (docSnapshot.exists()) {
                     const data = docSnapshot.data();
                     setFavoriteIds(data.videoIds || []);
@@ -82,6 +84,7 @@ export const useFavorites = () => {
             () => {
                 // Fallback to empty array on error
                 setFavoriteIds([]);
+                setLoadedFor(user.uid);
             }
         );
 
@@ -103,19 +106,20 @@ export const useFavorites = () => {
         return;
     }
 
-    const isCurrentlyFavorite = favoriteIds.includes(video.id);
     const userFavoritesRef = doc(db, 'favorites', user.uid);
+    const localIsFavorite = favoriteIds.includes(video.id);
 
     // Optimistic UI update
-    const newFavorites = isCurrentlyFavorite
+    setFavoriteIds(localIsFavorite
       ? favoriteIds.filter((id) => id !== video.id)
-      : [...favoriteIds, video.id];
-    
-    setFavoriteIds(newFavorites);
+      : [...favoriteIds, video.id]);
 
     try {
         // Check if document exists first
         const docSnap = await getDoc(userFavoritesRef);
+        // Toggle relative to the stored state so a click before the first snapshot can't invert intent
+        const storedIds: string[] = docSnap.exists() ? (docSnap.data().videoIds || []) : [];
+        const isCurrentlyFavorite = storedIds.includes(video.id);
         
         if (!docSnap.exists()) {
             // Create new document
@@ -162,5 +166,9 @@ export const useFavorites = () => {
     return allFavs.filter(Boolean) as Video[];
   }, [user, favoriteIds]);
 
-  return { favoriteIds, isFavorite, toggleFavorite, getFavoriteVideos };
+  const favoritesLoaded = !!user?.uid && loadedFor === user.uid;
+  // True while auth or a signed-in user's favorites are still loading (also during SSR)
+  const favoritesPending = authLoading || (!!user?.uid && loadedFor !== user.uid);
+
+  return { favoriteIds, favoritesLoaded, favoritesPending, isFavorite, toggleFavorite, getFavoriteVideos };
 };

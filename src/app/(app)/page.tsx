@@ -5,6 +5,7 @@ import { VideoSkeleton } from "@/components/twitter-video-embed";
 import { getLastAddedVideos, searchVideos } from "@/lib/api-server";
 import { Suspense, cache } from "react";
 import { HomeContent } from "./_components/home-content";
+import { SearchFallbackNotice } from "./_components/search-fallback-notice";
 import type { Video } from "@/lib/types";
 
 export const revalidate = 60; // Revalidate every 60 seconds
@@ -67,6 +68,16 @@ async function StreamingPagination({ query, page }: { query: string; page: numbe
     return null;
 }
 
+async function StreamingSearchFallbackNotice({ query, page }: { query: string; page: number }) {
+    if (!query) {
+        return null;
+    }
+
+    const results = await getCachedVideos(query, page);
+    const fallbackUsed = 'fallback_used' in results && results.fallback_used === true;
+    return <SearchFallbackNotice fallbackUsed={fallbackUsed} />;
+}
+
 // Grid container with streaming slots
 async function StreamingVideoGrid({ query, page }: { query: string; page: number }) {
     const { videos } = await getCachedVideos(query, page);
@@ -98,6 +109,9 @@ export default async function HomePage({ searchParams }: {
 
     return (
         <HomeContent query={query} page={page}>
+            <Suspense fallback={null}>
+                <StreamingSearchFallbackNotice query={query} page={page} />
+            </Suspense>
             <Suspense key={`${query}-${page}`} fallback={
                 <div className="space-y-8 animate-in fade-in duration-300">
                     <VideoGrid isLoading={true} videos={[]} />

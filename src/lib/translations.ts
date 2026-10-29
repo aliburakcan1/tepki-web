@@ -1,7 +1,10 @@
+import { annotationCopy } from './annotation-copy';
+
 export type Language = 'tr' | 'en';
 
 export const translations = {
   tr: {
+    annotation: annotationCopy.tr,
     // Header
     header: {
       popular: 'Popüler',
@@ -25,6 +28,11 @@ export const translations = {
     search: {
       placeholder: 'Başlık veya #etiket ile video arayın...',
       search: 'Ara',
+      keywordFallback: 'Anlamsal arama kullanılamıyor; anahtar kelime sonuçları gösteriliyor.',
+    },
+    errors: {
+      requestFailed: 'İçerik yüklenemedi. Lütfen tekrar deneyin.',
+      retry: 'Tekrar dene',
     },
     // Popular Page
     popular: {
@@ -45,6 +53,7 @@ export const translations = {
       subtitle: 'Şanslı mısınız? İşte size rastgele bir video.',
       getAnotherOne: 'Başka Bir Tane Getir',
       couldNotLoad: 'Rastgele bir video yüklenemedi. Lütfen tekrar deneyin.',
+      loading: 'Yükleniyor...',
     },
     // Favorites Page
     favorites: {
@@ -135,6 +144,7 @@ export const translations = {
     },
   },
   en: {
+    annotation: annotationCopy.en,
     // Header
     header: {
       popular: 'Popular',
@@ -158,6 +168,11 @@ export const translations = {
     search: {
       placeholder: 'Search for videos by title or #tag...',
       search: 'Search',
+      keywordFallback: 'Semantic search is unavailable; showing keyword matches.',
+    },
+    errors: {
+      requestFailed: 'Content could not be loaded. Please try again.',
+      retry: 'Try again',
     },
     // Popular Page
     popular: {
@@ -178,6 +193,7 @@ export const translations = {
       subtitle: 'Feeling lucky? Here is a random video for you.',
       getAnotherOne: 'Get Another One',
       couldNotLoad: 'Could not load a random video. Please try again.',
+      loading: 'Loading...',
     },
     // Favorites Page
     favorites: {

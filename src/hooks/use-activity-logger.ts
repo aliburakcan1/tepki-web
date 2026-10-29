@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { getCookie } from '@/lib/utils';
 import type { ClickEventType, ClickEventMetadata } from '@/lib/types';
 
@@ -9,7 +9,6 @@ const USER_ID_COOKIE = 'tepki_user_id';
 
 export function useActivityLogger() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const logClick = useCallback((
     eventType: ClickEventType,
@@ -22,6 +21,8 @@ export function useActivityLogger() {
       return;
     }
 
+    // Read at click time instead of useSearchParams() so callers don't need a Suspense boundary
+    const searchParams = new URLSearchParams(window.location.search);
     const query = searchParams.get('q') || searchParams.get('query') || undefined;
 
     const payload = {
@@ -46,7 +47,7 @@ export function useActivityLogger() {
     }).catch(() => {
       // Silently fail
     });
-  }, [pathname, searchParams]);
+  }, [pathname]);
 
   return { logClick };
 }

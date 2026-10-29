@@ -1,0 +1,36 @@
+const http = require("node:http");
+
+const videos = Array.from({ length: 25 }, (_, index) => ({
+  tweet_id: (1900000000000000000n + BigInt(25 - index)).toString(),
+  title: `Fixture video ${25 - index}`,
+  url: `https://x.com/i/status/${1900000000000000000n + BigInt(25 - index)}`,
+}));
+
+http.createServer(async (request, response) => {
+  const send = (status, data) => {
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(data));
+  };
+  if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
+  if (request.url === "/api/suggestions") {
+    return send(200, { people: [], tags: [], program: [], music: [], animal: [], sport: [] });
+  }
+  if (request.url === "/log/click") return send(200, { status: "logged" });
+  if (request.method !== "POST" || request.url !== "/api/new_videos") {
+    return send(404, { detail: "No fixture for this endpoint" });
+  }
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  let query;
+  try {
+    query = JSON.parse(body);
+  } catch {
+    return send(400, { detail: "Invalid fixture request JSON" });
+  }
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.max(1, Math.min(Number(query.limit) || 12, 1000));
+  const skip = (page - 1) * limit;
+  return send(200, { videos: videos.slice(skip, skip + limit), has_more: skip + limit < videos.length });
+}).listen(8127, "127.0.0.1", () => {
+  console.log("Synthetic catalog fixture listening on 127.0.0.1:8127");
+});

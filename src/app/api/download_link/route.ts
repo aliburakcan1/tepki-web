@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { backendHeaders } from '@/lib/backend-headers';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -8,10 +9,7 @@ export async function POST(request: NextRequest) {
     
     const response = await fetch(`${API_BASE_URL}/api/get_download_link`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Session-Id': request.headers.get('X-Session-Id') || '',
-      },
+      headers: backendHeaders(request.headers),
       body: JSON.stringify(body),
     });
 

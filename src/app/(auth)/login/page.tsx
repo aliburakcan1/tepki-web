@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 export default function LoginPage() {
     const { logIn, signInWithGoogle } = useAuth();
@@ -27,6 +28,14 @@ export default function LoginPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+    // Block native (pre-hydration) submits, which would put credentials in the URL
+    const hydrated = useHydrated();
+    const destination = () => {
+        const next = new URLSearchParams(window.location.search).get('next');
+        if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
+        const url = new URL(next, window.location.origin);
+        return url.origin === window.location.origin ? `${url.pathname}${url.search}` : '/';
+    };
 
     const formSchema = z.object({
         email: z.string().email({ message: t.login.invalidEmail }),
@@ -45,7 +54,7 @@ export default function LoginPage() {
         setIsLoading(true);
         try {
             await logIn(values.email, values.password);
-            router.push('/');
+            router.push(destination());
         } catch (error) {
             toast({
                 title: t.login.loginFailed,
@@ -61,7 +70,7 @@ export default function LoginPage() {
         setIsLoading(true);
         try {
             await signInWithGoogle();
-            router.push('/');
+            router.push(destination());
         } catch (error) {
              toast({
                 title: t.login.loginFailed,
@@ -81,7 +90,7 @@ export default function LoginPage() {
             </CardHeader>
             <CardContent>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <form method="post" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                         <FormField
                             control={form.control}
                             name="email"
@@ -108,7 +117,7 @@ export default function LoginPage() {
                                 </FormItem>
                             )}
                         />
-                        <Button type="submit" className="w-full" disabled={isLoading}>
+                        <Button type="submit" className="w-full" disabled={isLoading || !hydrated}>
                             {isLoading ? t.login.loggingIn : t.login.loginButton}
                         </Button>
                     </form>
@@ -127,7 +136,7 @@ export default function LoginPage() {
                     <span className="bg-card px-2 text-muted-foreground">{t.login.orContinue}</span>
                   </div>
                 </div>
-                <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
+                <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading || !hydrated}>
                     {t.login.signInWithGoogle}
                 </Button>
             </CardContent>
