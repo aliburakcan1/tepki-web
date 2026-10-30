@@ -40,7 +40,15 @@ test.describe('public pages', () => {
     const sitemapResponse = await request.get('/sitemap.xml');
     expect(sitemapResponse.ok()).toBeTruthy();
     expect(sitemapResponse.headers()['content-type']).toContain('application/xml');
-    expect(await sitemapResponse.text()).toContain('<sitemapindex');
+    const sitemapIndex = await sitemapResponse.text();
+    expect(sitemapIndex).toContain('<sitemapindex');
+    expect(sitemapIndex).toContain('https://tepki.social/sitemaps/0');
+    expect(sitemapIndex).not.toContain('https://tepki.social/sitemaps/1');
+
+    const videoSitemapResponse = await request.get('/sitemaps/0');
+    expect(videoSitemapResponse.ok()).toBeTruthy();
+    expect(await videoSitemapResponse.text()).toContain('/video/fixture-video-1');
+    expect((await request.get('/sitemaps/1')).status()).toBe(404);
   });
 
   test('public discovery pages expose canonical and localized metadata', async ({ page }) => {

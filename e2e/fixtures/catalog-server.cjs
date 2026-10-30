@@ -17,13 +17,8 @@ http.createServer(async (request, response) => {
     return send(200, { people: [], tags: [], program: [], music: [], animal: [], sport: [] });
   }
   if (request.url === "/log/click") return send(200, { status: "logged" });
-  if (request.method === "GET" && url.pathname === "/api/sitemap/count") {
-    return send(200, { total: videos.length });
-  }
   if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {
-    const offset = Number(url.searchParams.get("offset") || 0);
-    const limit = Number(url.searchParams.get("limit") || videos.length);
-    return send(200, { videos: videos.slice(offset, offset + limit) });
+    return send(200, { videos: videos.slice(0, 1000) });
   }
   if (request.method === "GET" && url.pathname === "/api/get_random_reaction") {
     return send(200, videos[0]);

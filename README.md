@@ -111,6 +111,7 @@ npm run test:e2e -- latest-pagination.spec.ts
 
 The fixture serves only 25 synthetic videos and performs no external writes.
 It also supplies public discovery, video detail, search, and sitemap responses.
+The public sitemap contains a random sample of up to 1,000 videos and refreshes daily.
 Run the public-page and controlled annotation regressions against the same servers:
 
 ```powershell

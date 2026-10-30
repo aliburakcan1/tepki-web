@@ -1,7 +1,6 @@
 import { createVideoSlug } from "@/lib/utils";
 
 export const SITE_URL = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://tepki.social");
-export const SITEMAP_PAGE_SIZE = 49_997;
 
 function getApiBaseUrl(): string {
   const apiBaseUrl = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -11,36 +10,10 @@ function getApiBaseUrl(): string {
   return apiBaseUrl.replace(/\/+$/, "");
 }
 
-export async function fetchSitemapCount(): Promise<number> {
-  const response = await fetch(`${getApiBaseUrl()}/api/sitemap/count`, {
-    next: { revalidate: 3600 },
-  });
-  if (!response.ok) {
-    throw new Error(`Video sitemap count request failed with status ${response.status}`);
-  }
-
-  const data: unknown = await response.json();
-  if (
-    typeof data !== "object" ||
-    data === null ||
-    !("total" in data) ||
-    typeof data.total !== "number" ||
-    !Number.isSafeInteger(data.total) ||
-    data.total < 0
-  ) {
-    throw new Error("Video sitemap count response is invalid");
-  }
-  return data.total;
-}
-
-export async function fetchSitemapVideoUrls(offset: number): Promise<string[]> {
-  if (!Number.isSafeInteger(offset) || offset < 0) {
-    throw new Error("Invalid sitemap offset");
-  }
-
+export async function fetchSitemapVideoUrls(): Promise<string[]> {
   const response = await fetch(
-    `${getApiBaseUrl()}/api/sitemap/videos?offset=${offset}&limit=${SITEMAP_PAGE_SIZE}`,
-    { next: { revalidate: 3600 } },
+    `${getApiBaseUrl()}/api/sitemap/videos`,
+    { next: { revalidate: 86400 } },
   );
   if (!response.ok) {
     throw new Error(`Video sitemap page request failed with status ${response.status}`);

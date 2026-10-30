@@ -1,4 +1,4 @@
-import { fetchSitemapVideoUrls, SITEMAP_PAGE_SIZE, SITE_URL, escapeXml } from "@/lib/sitemap-data";
+import { fetchSitemapVideoUrls, SITE_URL, escapeXml } from "@/lib/sitemap-data";
 
 export const dynamic = "force-dynamic";
 
@@ -10,16 +10,11 @@ export async function GET(
 ): Promise<Response> {
   const { id } = await params;
   const pageId = Number(id);
-  if (!Number.isSafeInteger(pageId) || pageId < 0) {
+  if (pageId !== 0) {
     return new Response("Not found", { status: 404 });
   }
 
-  const offset = pageId * SITEMAP_PAGE_SIZE;
-  if (!Number.isSafeInteger(offset)) {
-    return new Response("Not found", { status: 404 });
-  }
-
-  const videoUrls = await fetchSitemapVideoUrls(offset);
+  const videoUrls = await fetchSitemapVideoUrls();
   const urls = new Set([
     ...publicPages.map((path) => new URL(path, SITE_URL).toString()),
     ...videoUrls,
@@ -34,7 +29,7 @@ export async function GET(
   return new Response(body, {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=3600",
     },
   });
 }
