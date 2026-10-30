@@ -5,8 +5,25 @@ import { VideoCard } from "@/components/video-card";
 import { VideoSkeleton } from "@/components/twitter-video-embed";
 import { PopularPageContent } from "../_components/popular-page-content";
 import PopularClient from "../_components/popular-client";
+import type { Metadata } from "next";
 
 export const revalidate = 3600; // Revalidate every hour
+
+export const metadata: Metadata = {
+    title: "Popüler tepki videoları",
+    description: "Tepki'de son dönemin popüler ve trend tepki videolarını keşfet.",
+    alternates: { canonical: "/popular" },
+    openGraph: {
+        type: "website",
+        title: "Popüler tepki videoları",
+        description: "Tepki'de son dönemin popüler ve trend tepki videolarını keşfet.",
+    },
+    twitter: {
+        card: "summary",
+        title: "Popüler tepki videoları",
+        description: "Tepki'de son dönemin popüler ve trend tepki videolarını keşfet.",
+    },
+};
 
 // Cache the fetch
 const getCachedPopularVideos = cache(async (days: number, limit: number) => {

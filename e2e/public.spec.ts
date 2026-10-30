@@ -9,6 +9,55 @@ async function gotoHydrated(page: Page, url: string) {
 }
 
 test.describe('public pages', () => {
+  test.beforeEach(async ({ page }) => {
+    if (process.env.E2E_CONTROLLED_CATALOG !== '1') return;
+    await page.route(/https:\/\/(?:platform|syndication)\.twitter\.com\//, route => route.abort());
+    await page.route('https://identitytoolkit.googleapis.com/**', route => route.fulfill({
+      status: 400,
+      json: { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } },
+    }));
+    await page.route('https://firestore.googleapis.com/**', route => route.abort());
+  });
+
+  test('home page exposes its primary heading, labeled search, and language', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: /Tepki/ })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: /Video ara|Search videos/ })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+
+    await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+
+  test('robots metadata route advertises the sitemap and protects app-only paths', async ({ request }) => {
+    const response = await request.get('/robots.txt');
+    expect(response.ok()).toBeTruthy();
+    const body = await response.text();
+    expect(body).toContain('Sitemap: https://tepki.social/sitemap.xml');
+    expect(body).toContain('Disallow: /api/');
+
+    const sitemapResponse = await request.get('/sitemap.xml');
+    expect(sitemapResponse.ok()).toBeTruthy();
+    expect(sitemapResponse.headers()['content-type']).toContain('application/xml');
+    expect(await sitemapResponse.text()).toContain('<sitemapindex');
+  });
+
+  test('public discovery pages expose canonical and localized metadata', async ({ page }) => {
+    for (const [path, title] of [
+      ['/popular', 'Popüler tepki videoları'],
+      ['/last-added', 'Son eklenen tepki videoları'],
+    ]) {
+      await page.goto(path);
+      await expect(page).toHaveTitle(`${title} | Tepki`);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `https://tepki.social${path}`);
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title);
+    }
+
+    await page.goto('/random');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
+  });
+
   test('home renders videos', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator(videoLinks).first()).toBeVisible();

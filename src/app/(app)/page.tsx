@@ -7,8 +7,27 @@ import { Suspense, cache } from "react";
 import { HomeContent } from "./_components/home-content";
 import { SearchFallbackNotice } from "./_components/search-fallback-notice";
 import type { Video } from "@/lib/types";
+import type { Metadata } from "next";
 
 export const revalidate = 60; // Revalidate every 60 seconds
+
+export const metadata: Metadata = {
+    title: "Tepki videolarını keşfet",
+    description: "Türkçe tepki videolarını ara, keşfet ve paylaş.",
+    alternates: {
+        canonical: "/",
+    },
+    openGraph: {
+        type: "website",
+        title: "Tepki videolarını keşfet",
+        description: "Türkçe tepki videolarını ara, keşfet ve paylaş.",
+    },
+    twitter: {
+        card: "summary",
+        title: "Tepki videolarını keşfet",
+        description: "Türkçe tepki videolarını ara, keşfet ve paylaş.",
+    },
+};
 
 // Cache the search/fetch to avoid multiple calls
 const getCachedVideos = cache(async (query: string, page: number) => {

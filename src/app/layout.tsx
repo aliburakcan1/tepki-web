@@ -22,8 +22,24 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: 'Tepki',
-  description: 'Explore and discover videos.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://tepki.social'),
+  title: {
+    default: 'Tepki — Tepki videolarını keşfet',
+    template: '%s | Tepki',
+  },
+  description: 'Tepki videolarını keşfet, ara ve paylaş.',
+  openGraph: {
+    type: 'website',
+    locale: 'tr_TR',
+    siteName: 'Tepki',
+    title: 'Tepki — Tepki videolarını keşfet',
+    description: 'Tepki videolarını keşfet, ara ve paylaş.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Tepki — Tepki videolarını keşfet',
+    description: 'Tepki videolarını keşfet, ara ve paylaş.',
+  },
 };
 
 export default function RootLayout({
@@ -32,7 +48,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="tr" suppressHydrationWarning>
       <head />
       <body className={cn(inter.variable, spaceGrotesk.variable, 'font-body antialiased min-h-screen flex flex-col')}>
         <AuthProvider>

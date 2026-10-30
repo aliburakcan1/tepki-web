@@ -71,7 +71,7 @@ test("annotation links appear only for signed-in administrators", () => {
   let identity;
   const wrapper = ({ children }) => React.createElement("div", null, children);
   const overrides = {
-    "next/link": { default: ({ href, children }) => React.createElement("a", { href }, children) },
+    "next/link": { __esModule: true, default: ({ href, children }) => React.createElement("a", { href }, children) },
     "next/navigation": { usePathname: () => "/" },
     "@/context/auth-provider": { useAuth: () => identity },
     "@/context/language-provider": { useLanguage: () => ({
@@ -215,7 +215,7 @@ test("admin editor publishes immediately and can start a new revision", async ()
       useCallback: fn => fn,
       useEffect: fn => { effects.push(fn); },
     },
-    "next/link": { default: ({ children }) => React.createElement("a", null, children) },
+    "next/link": { __esModule: true, default: ({ children }) => React.createElement("a", null, children) },
     "./annotation-fields": { AnnotationFieldsForm: props => { form = props; return null; } },
     "./annotation-preview": { AnnotationPreview: () => null },
     "./annotation-shell": { AnnotationError: ({ message }) => React.createElement("p", null, message) },
@@ -291,7 +291,7 @@ test("editor prefills current published fields but restores unpublished drafts f
     };
     const { AnnotationEditor } = load(path.join("src", "components", "annotations", "annotation-editor.tsx"), {
       react: { useState: hook, useRef: initial => hook({ current: initial })[0], useCallback: fn => fn, useEffect: fn => { effects.push(fn); } },
-      "next/link": { default: ({ children }) => React.createElement("a", null, children) },
+      "next/link": { __esModule: true, default: ({ children }) => React.createElement("a", null, children) },
       "./annotation-fields": {
         AnnotationFieldsForm: props => { form = props; return null; },
       },

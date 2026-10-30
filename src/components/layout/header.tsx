@@ -42,10 +42,10 @@ export function Header() {
     return (
         <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
             <div className="container flex h-16 max-w-screen-2xl items-center">
-                <Logo inHeader={true} />
+                <Logo inHeader={true} label={t.header.home} />
                 
                 {/* Mobile navigation with emojis */}
-                <nav className="ml-4 flex md:hidden items-center space-x-1">
+                <nav aria-label={t.header.primaryNavigation} className="ml-4 flex md:hidden items-center space-x-1">
                     {navLinks.map(link => (
                         <Link
                             key={link.href}
@@ -55,7 +55,8 @@ export function Header() {
                                 pathname === link.href ? "text-primary" : "text-foreground/60"
                             )}
                             onClick={() => handleNavClick(link.label)}
-                            title={link.label}
+                            aria-label={link.label}
+                            aria-current={pathname === link.href ? "page" : undefined}
                         >
                             {link.emoji}
                         </Link>
@@ -68,7 +69,8 @@ export function Header() {
                                 pathname === "/favorites" ? "text-primary" : "text-foreground/60"
                             )}
                             onClick={() => handleNavClick(t.header.favorites)}
-                            title={t.header.favorites}
+                            aria-label={t.header.favorites}
+                            aria-current={pathname === "/favorites" ? "page" : undefined}
                         >
                             ⭐
                         </Link>
@@ -76,7 +78,7 @@ export function Header() {
                 </nav>
 
                 {/* Desktop navigation with text */}
-                <nav className="ml-10 hidden md:flex items-center space-x-6 text-sm font-medium">
+                <nav aria-label={t.header.primaryNavigation} className="ml-10 hidden md:flex items-center space-x-6 text-sm font-medium">
                     {navLinks.map(link => (
                         <Link
                             key={link.href}
@@ -86,6 +88,7 @@ export function Header() {
                                 pathname === link.href ? "text-primary" : "text-foreground/60"
                             )}
                             onClick={() => handleNavClick(link.label)}
+                            aria-current={pathname === link.href ? "page" : undefined}
                         >
                             {link.label}
                         </Link>
@@ -98,6 +101,7 @@ export function Header() {
                                 pathname === "/favorites" ? "text-primary" : "text-foreground/60"
                             )}
                             onClick={() => handleNavClick(t.header.favorites)}
+                            aria-current={pathname === "/favorites" ? "page" : undefined}
                         >
                             {t.header.favorites}
                         </Link>
@@ -107,7 +111,12 @@ export function Header() {
                 <div className="flex flex-1 items-center justify-end space-x-2">
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-xl">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-xl"
+                                aria-label={`${t.header.language}: ${language === 'tr' ? 'Türkçe' : 'English'}`}
+                            >
                                 {language === 'tr' ? '🇹🇷' : '🇬🇧'}
                             </Button>
                         </DropdownMenuTrigger>
@@ -126,7 +135,7 @@ export function Header() {
                     ) : user ? (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                                <Button variant="ghost" className="relative h-8 w-8 rounded-full" aria-label={user.nickname ?? t.header.accountNavigation}>
                                     <Avatar className="h-8 w-8">
                                         <AvatarImage src={user.photoURL ?? ''} alt={user.nickname ?? 'User'} />
                                         <AvatarFallback>{user.nickname?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
@@ -155,7 +164,7 @@ export function Header() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                     ) : (
-                        <nav className="space-x-1 md:space-x-2">
+                        <nav aria-label={t.header.accountNavigation} className="space-x-1 md:space-x-2">
                            <Button asChild variant="ghost" size="sm" className="text-xs md:text-sm h-8 md:h-9 px-2 md:px-4">
                                <Link href="/login" onClick={() => handleNavClick('login')}>{t.header.logIn}</Link>
                            </Button>

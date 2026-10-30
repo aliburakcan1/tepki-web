@@ -5,8 +5,25 @@ import { getLastAddedVideos } from "@/lib/api-server";
 import { Suspense, cache } from "react";
 import { LastAddedPageContent } from "../_components/last-added-page-content";
 import { Pagination } from "@/components/pagination";
+import type { Metadata } from "next";
 
 export const revalidate = 300; // Revalidate every 5 minutes
+
+export const metadata: Metadata = {
+    title: "Son eklenen tepki videoları",
+    description: "Tepki arşivine en son eklenen videolara göz at.",
+    alternates: { canonical: "/last-added" },
+    openGraph: {
+        type: "website",
+        title: "Son eklenen tepki videoları",
+        description: "Tepki arşivine en son eklenen videolara göz at.",
+    },
+    twitter: {
+        card: "summary",
+        title: "Son eklenen tepki videoları",
+        description: "Tepki arşivine en son eklenen videolara göz at.",
+    },
+};
 
 // Cache the fetch to avoid multiple calls
 const getCachedLastAddedVideos = cache(async (page: number) => {

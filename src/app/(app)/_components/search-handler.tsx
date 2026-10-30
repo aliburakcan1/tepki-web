@@ -48,9 +48,10 @@ export function SearchHandler() {
     };
 
     return (
-        <form onSubmit={handleSearch} className="w-full max-w-2xl flex items-center space-x-2">
+        <form role="search" aria-label={t.search.search} onSubmit={handleSearch} className="w-full max-w-2xl flex items-center space-x-2">
             <Input
                 type="search"
+                aria-label={t.search.searchInput}
                 placeholder={t.search.placeholder}
                 className="flex-1 text-lg p-6 bg-card"
                 value={query}

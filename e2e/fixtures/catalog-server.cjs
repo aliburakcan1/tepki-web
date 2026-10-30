@@ -7,6 +7,7 @@ const videos = Array.from({ length: 25 }, (_, index) => ({
 }));
 
 http.createServer(async (request, response) => {
+  const url = new URL(request.url, "http://127.0.0.1:8127");
   const send = (status, data) => {
     response.writeHead(status, { "Content-Type": "application/json" });
     response.end(JSON.stringify(data));
@@ -16,7 +17,22 @@ http.createServer(async (request, response) => {
     return send(200, { people: [], tags: [], program: [], music: [], animal: [], sport: [] });
   }
   if (request.url === "/log/click") return send(200, { status: "logged" });
-  if (request.method !== "POST" || request.url !== "/api/new_videos") {
+  if (request.method === "GET" && url.pathname === "/api/sitemap/count") {
+    return send(200, { total: videos.length });
+  }
+  if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {
+    const offset = Number(url.searchParams.get("offset") || 0);
+    const limit = Number(url.searchParams.get("limit") || videos.length);
+    return send(200, { videos: videos.slice(offset, offset + limit) });
+  }
+  if (request.method === "GET" && url.pathname === "/api/get_random_reaction") {
+    return send(200, videos[0]);
+  }
+  const postEndpoints = new Set([
+    "/api/new_videos", "/api/videos", "/api/get_popular_videos",
+    "/api/get_video_by_slug", "/api/get_video_details", "/api/similar_videos",
+  ]);
+  if (request.method !== "POST" || !postEndpoints.has(url.pathname)) {
     return send(404, { detail: "No fixture for this endpoint" });
   }
   let body = "";
@@ -30,6 +46,22 @@ http.createServer(async (request, response) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.max(1, Math.min(Number(query.limit) || 12, 1000));
   const skip = (page - 1) * limit;
+  if (url.pathname === "/api/get_video_by_slug" || url.pathname === "/api/get_video_details") {
+    const video = videos.find(item => url.pathname === "/api/get_video_by_slug"
+      ? item.title.toLowerCase().replaceAll(" ", "-") === query.slug
+      : item.tweet_id === query.tweet_id);
+    return video ? send(200, video) : send(404, { detail: "Video not found" });
+  }
+  if (url.pathname === "/api/get_popular_videos") {
+    return send(200, { videos: videos.slice(0, limit) });
+  }
+  if (url.pathname === "/api/videos" || url.pathname === "/api/similar_videos") {
+    const matches = videos.filter(video => video.tweet_id !== query.tweet_id);
+    return send(200, {
+      videos: matches.slice(skip, skip + limit), total: matches.length,
+      has_more: skip + limit < matches.length, total_is_exact: true,
+    });
+  }
   return send(200, { videos: videos.slice(skip, skip + limit), has_more: skip + limit < videos.length });
 }).listen(8127, "127.0.0.1", () => {
   console.log("Synthetic catalog fixture listening on 127.0.0.1:8127");

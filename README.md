@@ -110,3 +110,16 @@ npm run test:e2e -- latest-pagination.spec.ts
 ```
 
 The fixture serves only 25 synthetic videos and performs no external writes.
+It also supplies public discovery, video detail, search, and sitemap responses.
+Run the public-page and controlled annotation regressions against the same servers:
+
+```powershell
+$env:E2E_BASE_URL="http://localhost:3127"
+$env:E2E_CONTROLLED_CATALOG="1"
+$env:E2E_CONTROLLED_ANNOTATIONS="1"
+npm run test:e2e -- public.spec.ts latest-pagination.spec.ts annotation-workspace.spec.ts
+```
+
+In controlled catalog mode, public-page tests intercept Firebase authentication
+failures and block Firestore and external tweet embeds. Annotation tests use
+synthetic Firebase tokens and intercepted API responses, not real accounts.

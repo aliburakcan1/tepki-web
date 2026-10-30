@@ -7,6 +7,7 @@ import { SimilarVideos } from "./similar-videos";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Metadata } from "next";
 import type { Video } from "@/lib/types";
+import { createVideoSlug } from "@/lib/utils";
 
 interface VideoPageProps {
     params: Promise<{ slug: string }>;
@@ -22,7 +23,26 @@ export async function generateMetadata({ params }: VideoPageProps): Promise<Meta
 
     return {
         title: video.title,
-        description: video.description || `Watch ${video.title} on Tepki`,
+        description: video.description && video.description !== 'No description available.'
+            ? video.description
+            : `Tepki'de ${video.title} videosunu izle.`,
+        alternates: {
+            canonical: `/video/${createVideoSlug(video.title)}`,
+        },
+        openGraph: {
+            type: 'website',
+            title: video.title,
+            description: video.description && video.description !== 'No description available.'
+                ? video.description
+                : `Tepki'de ${video.title} videosunu izle.`,
+        },
+        twitter: {
+            card: 'summary',
+            title: video.title,
+            description: video.description && video.description !== 'No description available.'
+                ? video.description
+                : `Tepki'de ${video.title} videosunu izle.`,
+        },
     };
 }
 

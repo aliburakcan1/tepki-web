@@ -16,7 +16,7 @@ function HomeContentInner({ query, page, children }: { query: string; page: numb
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8">
             <section className="text-center my-12 flex flex-col items-center gap-6">
-                <Logo />
+                <h1><Logo label={t.home.title} /></h1>
                 <p className="text-muted-foreground max-w-2xl">{t.home.subtitle}</p>
                 <SearchHandler />
             </section>

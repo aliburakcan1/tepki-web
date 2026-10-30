@@ -1,19 +1,20 @@
 'use client';
 import { getTagsAction } from "@/app/actions";
 import { Tag } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
+import { useLanguage } from "@/context/language-provider";
 
 
 export function TagCloud() {
     const [tags, setTags] = useState<Tag[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { logClick } = useActivityLogger();
+    const { t } = useLanguage();
     const router = useRouter();
     const { isPending, startTransition } = useNavigation();
 
@@ -67,15 +68,15 @@ export function TagCloud() {
     };
 
     return (
-        <div className="relative w-full overflow-hidden py-4 my-8 bg-card border-y">
-            <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-background via-transparent to-background z-10" />
+        <div className="tag-cloud-container relative w-full overflow-hidden py-4 my-8 bg-card border-y" role="region" aria-label={t.home.tagCloud}>
+            <div className="tag-cloud-fade absolute inset-0 pointer-events-none bg-gradient-to-r from-background via-transparent to-background z-10" />
              <div
-                className="flex gap-4 animate-scroll w-max"
+                className="tag-cloud-track flex gap-4 animate-scroll w-max"
                 style={{'--animation-duration': '20s'} as React.CSSProperties}
             >
-                {[...tags, ...tags].map((tag, index) => (
+                {tags.map((tag, index) => (
                     <button
-                        key={`${tag.name}-${index}`}
+                        key={`${tag.category}-${tag.name}-${index}`}
                         onClick={(e) => handleTagClick(e, tag.name, tag.category)}
                         className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70 hover:text-primary transition-colors duration-300 cursor-pointer bg-transparent border-none p-0"
                         style={{ fontSize: getFontSize(tag.count, maxCount) }}
@@ -84,6 +85,17 @@ export function TagCloud() {
                         {CATEGORY_EMOJIS[tag.category] || CATEGORY_EMOJIS.default} #{tag.name}
                     </button>
                 ))}
+                <div className="tag-cloud-duplicates flex gap-4" aria-hidden="true">
+                    {tags.map((tag, index) => (
+                        <span
+                            key={`${tag.category}-${tag.name}-duplicate-${index}`}
+                            className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70"
+                            style={{ fontSize: getFontSize(tag.count, maxCount) }}
+                        >
+                            {CATEGORY_EMOJIS[tag.category] || CATEGORY_EMOJIS.default} #{tag.name}
+                        </span>
+                    ))}
+                </div>
             </div>
         </div>
     )

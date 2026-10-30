@@ -7,6 +7,10 @@ export const translations = {
     annotation: annotationCopy.tr,
     // Header
     header: {
+      home: 'Ana sayfa',
+      primaryNavigation: 'Ana gezinme',
+      accountNavigation: 'Hesap gezinme',
+      language: 'Dil',
       popular: 'Popüler',
       lastAdded: 'Son Eklenenler',
       random: 'Rastgele',
@@ -19,6 +23,7 @@ export const translations = {
     home: {
       title: 'Tepki',
       subtitle: 'Bir içerik evreni keşfedin 🪐. Belirli videolar arayın veya yolculuğunuza başlamak için aşağıdaki etiket bulutunu kullanın.',
+      tagCloud: 'Video etiketleri',
       resultsFor: 'Sonuçlar:',
       searchingFor: 'aranıyor',
       loadingVideos: 'Videolar yükleniyor...',
@@ -26,6 +31,7 @@ export const translations = {
     },
     // Search
     search: {
+      searchInput: 'Video ara',
       placeholder: 'Başlık veya #etiket ile video arayın...',
       search: 'Ara',
       keywordFallback: 'Anlamsal arama kullanılamıyor; anahtar kelime sonuçları gösteriliyor.',
@@ -147,6 +153,10 @@ export const translations = {
     annotation: annotationCopy.en,
     // Header
     header: {
+      home: 'Home',
+      primaryNavigation: 'Primary navigation',
+      accountNavigation: 'Account navigation',
+      language: 'Language',
       popular: 'Popular',
       lastAdded: 'Last Added',
       random: 'Random',
@@ -159,6 +169,7 @@ export const translations = {
     home: {
       title: 'Tepki',
       subtitle: 'Discover a universe of content 🪐. Search for specific videos or use the tag cloud below to start your journey.',
+      tagCloud: 'Video tags',
       resultsFor: 'Results for',
       searchingFor: 'Searching for',
       loadingVideos: 'Loading videos...',
@@ -166,6 +177,7 @@ export const translations = {
     },
     // Search
     search: {
+      searchInput: 'Search videos',
       placeholder: 'Search for videos by title or #tag...',
       search: 'Search',
       keywordFallback: 'Semantic search is unavailable; showing keyword matches.',
