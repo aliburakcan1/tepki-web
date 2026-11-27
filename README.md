@@ -92,13 +92,12 @@ one page, not an exact catalog count.
 Random-video server requests use `cache: 'no-store'` without timed revalidation,
 so each request fetches a fresh selection without conflicting Next.js cache options.
 
-The footer displays the count of annotations not marked deleted returned by
-`GET /api/stats/public`, revalidated every 15 minutes. The service also caches
-the count for 15 minutes, so it can be up to 30 minutes old. Deploy the service
-endpoint before deploying the footer. If the count is unavailable, the footer
-remains usable and the server logs the failure. This counts annotations whose
-`is_deleted` is not `true`, including records with no such field; it does not
-check whether the associated tweet has been deleted.
+The footer displays the count of annotations not marked deleted whose associated
+tweet exists and is not marked deleted, returned by `GET /api/stats/public`.
+The web revalidates every 15 minutes and the service also caches for 15 minutes,
+so the count can be up to 30 minutes old. If the count is unavailable, the footer
+remains usable and the server logs the failure. The web allows up to 25 seconds
+for a cold query; the service limits the database query to 20 seconds.
 
 The Popular page's "This year" filter uses the current calendar year beginning
 January 1 at 00:00 UTC. It requires the service's `period: "year"` support;

@@ -13,7 +13,11 @@ http.createServer(async (request, response) => {
     response.end(JSON.stringify(data));
   };
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
-  if (request.url === "/api/stats/public") return send(200, { video_count: 12345 });
+  if (request.url === "/api/stats/public") {
+    const delay = Number(process.env.E2E_STATS_DELAY_MS || 0);
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    return send(200, { video_count: 12345 });
+  }
   if (request.url === "/api/suggestions") {
     return send(200, { people: [], tags: ["fixture"], program: [], music: [], animal: [], sport: [] });
   }
@@ -60,6 +64,6 @@ http.createServer(async (request, response) => {
     });
   }
   return send(200, { videos: videos.slice(skip, skip + limit), has_more: skip + limit < videos.length });
-}).listen(8127, "127.0.0.1", () => {
-  console.log("Synthetic catalog fixture listening on 127.0.0.1:8127");
+}).listen(Number(process.env.E2E_CATALOG_PORT || 8127), "127.0.0.1", () => {
+  console.log(`Synthetic catalog fixture listening on 127.0.0.1:${process.env.E2E_CATALOG_PORT || 8127}`);
 });

@@ -14,7 +14,7 @@ async function FooterWithCount() {
     try {
         const response = await fetch(`${baseUrl}/api/stats/public`, {
             next: { revalidate: 900 },
-            signal: AbortSignal.timeout(5000),
+            signal: AbortSignal.timeout(25000),
         });
         if (!response.ok) throw new Error(`Stats request failed: ${response.status}`);
         const data: unknown = await response.json();
