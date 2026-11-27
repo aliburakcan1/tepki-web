@@ -85,6 +85,25 @@ test.describe('public pages', () => {
     await expect(page.getByRole('button', { name: /favorite|favori/i }).first()).toBeVisible();
   });
 
+  test('video pages advertise a generated large share image', async ({ page, request }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/video/fixture-video-1');
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+    const imageUrl = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(imageUrl).toBeTruthy();
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', imageUrl!);
+    const image = new URL(imageUrl!);
+    const response = await request.get(`${image.pathname}${image.search}`);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()['content-type']).toContain('image/png');
+    const png = await response.body();
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+    const missingPath = image.pathname.replace('fixture-video-1', 'zz-no-such-video-slug-000');
+    expect((await request.get(`${missingPath}${image.search}`)).status()).toBe(404);
+  });
+
   test('unknown slug returns 404', async ({ page }) => {
     const response = await page.goto('/video/zz-no-such-video-slug-000');
     expect(response?.status()).toBe(404);

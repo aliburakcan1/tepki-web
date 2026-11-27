@@ -92,6 +92,10 @@ one page, not an exact catalog count.
 Random-video server requests use `cache: 'no-store'` without timed revalidation,
 so each request fetches a fresh selection without conflicting Next.js cache options.
 
+Video detail pages advertise a generated 1200×630 branded title image for
+Open Graph and X large-image cards. This is not a video thumbnail or an inline
+player; actual rendering depends on the sharing platform.
+
 All public video proxies and server-side fetches preserve the ingress
 `X-Forwarded-For` chain. The ingress must append/replace it using the actual peer,
 and the backend must trust only the known web/ingress addresses through
