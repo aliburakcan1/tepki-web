@@ -30,6 +30,15 @@ test.describe('public pages', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
+  test('footer displays the localized public video count', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/');
+    await expect(page.locator('footer')).toContainText('12.345 tepki videosu');
+    await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect(page.locator('footer')).toContainText('12,345 reaction videos');
+  });
+
   test('robots metadata route advertises the sitemap and protects app-only paths', async ({ request }) => {
     const response = await request.get('/robots.txt');
     expect(response.ok()).toBeTruthy();

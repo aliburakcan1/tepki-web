@@ -13,6 +13,7 @@ http.createServer(async (request, response) => {
     response.end(JSON.stringify(data));
   };
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
+  if (request.url === "/api/stats/public") return send(200, { video_count: 12345 });
   if (request.url === "/api/suggestions") {
     return send(200, { people: [], tags: [], program: [], music: [], animal: [], sport: [] });
   }

@@ -92,6 +92,12 @@ one page, not an exact catalog count.
 Random-video server requests use `cache: 'no-store'` without timed revalidation,
 so each request fetches a fresh selection without conflicting Next.js cache options.
 
+The footer displays the active published video count returned by
+`GET /api/stats/public`, revalidated every 15 minutes. The service also caches
+the count for 15 minutes, so it can be up to 30 minutes old. Deploy the service
+endpoint before deploying the footer. If the count is unavailable, the footer
+remains usable and the server logs the failure.
+
 All public video proxies and server-side fetches preserve the ingress
 `X-Forwarded-For` chain. The ingress must append/replace it using the actual peer,
 and the backend must trust only the known web/ingress addresses through

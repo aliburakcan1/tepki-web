@@ -109,6 +109,7 @@ export const translations = {
     // Footer
     footer: {
       allRightsReserved: 'Tüm hakları saklıdır.',
+      videoCount: 'tepki videosu',
     },
     // Auth - Login
     login: {
@@ -255,6 +256,7 @@ export const translations = {
     // Footer
     footer: {
       allRightsReserved: 'All rights reserved.',
+      videoCount: 'reaction videos',
     },
     // Auth - Login
     login: {
