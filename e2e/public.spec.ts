@@ -24,19 +24,43 @@ test.describe('public pages', () => {
     await expect(page.getByRole('heading', { level: 1, name: /Tepki/ })).toBeVisible();
     await expect(page.getByRole('searchbox', { name: /Video ara|Search videos/ })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await expect(page.getByText('Bir içerik evreni keşfedin 🪐', { exact: false })).not.toContainText('🪐.');
 
     await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
     await page.getByRole('menuitem', { name: /English/ }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByText('Discover a universe of content 🪐', { exact: false })).not.toContainText('🪐.');
+  });
+
+  test('home navigation stays inside the viewport and tag text is compact', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const nav = page.getByRole('navigation', { name: /Ana gezinme|Primary navigation/ }).filter({ visible: true });
+      const bounds = await nav.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThan(0);
+      expect(bounds!.x + bounds!.width).toBeLessThan(width);
+      const account = page.getByRole('navigation', { name: /Hesap gezinme|Account navigation/ });
+      await expect(account).toBeVisible();
+      const accountBounds = await account.boundingBox();
+      expect(accountBounds!.x).toBeGreaterThanOrEqual(bounds!.x + bounds!.width);
+      expect(accountBounds!.x + accountBounds!.width).toBeLessThanOrEqual(width);
+      const tag = page.getByRole('button', { name: /#fixture/ });
+      await expect(tag).toBeVisible();
+      const fontSize = await tag.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+      expect(fontSize).toBeLessThanOrEqual(24);
+    }
   });
 
   test('footer displays the localized public video count', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/');
-    await expect(page.locator('footer')).toContainText('12.345 tepki videosu');
+    await expect(page.locator('footer')).toContainText('12.345 etiketli kayıt');
     await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
     await page.getByRole('menuitem', { name: /English/ }).click();
-    await expect(page.locator('footer')).toContainText('12,345 reaction videos');
+    await expect(page.locator('footer')).toContainText('12,345 annotations');
   });
 
   test('robots metadata route advertises the sitemap and protects app-only paths', async ({ request }) => {
@@ -94,6 +118,25 @@ test.describe('public pages', () => {
     await expect(page.getByRole('button', { name: /favorite|favori/i }).first()).toBeVisible();
   });
 
+  test('video pages advertise a generated large share image', async ({ page, request }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/video/fixture-video-1');
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+    const imageUrl = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(imageUrl).toBeTruthy();
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', imageUrl!);
+    const image = new URL(imageUrl!);
+    const response = await request.get(`${image.pathname}${image.search}`);
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()['content-type']).toContain('image/png');
+    const png = await response.body();
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+    const missingPath = image.pathname.replace('fixture-video-1', 'zz-no-such-video-slug-000');
+    expect((await request.get(`${missingPath}${image.search}`)).status()).toBe(404);
+  });
+
   test('unknown slug returns 404', async ({ page }) => {
     const response = await page.goto('/video/zz-no-such-video-slug-000');
     expect(response?.status()).toBe(404);
@@ -104,6 +147,17 @@ test.describe('public pages', () => {
     await expect(page.getByRole('heading', { name: /Popular|Popüler/ })).toBeVisible();
     await page.getByRole('button', { name: /^(Monthly|Aylık)$/ }).click();
     await expect(page.locator(videoLinks).first()).toBeVisible();
+  });
+
+  test('popular page requests and displays this year results', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/popular');
+    await expect(page.locator('a[href="/video/fixture-video-25"]').first()).toBeVisible();
+    await page.getByRole('button', { name: /^(This year|Bu yıl)$/ }).click();
+    await expect(page.locator('a[href="/video/fixture-video-1"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/video/fixture-video-25"]')).toHaveCount(0);
+    await page.getByRole('button', { name: /^(Monthly|Aylık)$/ }).click();
+    await expect(page.locator('a[href="/video/fixture-video-25"]').first()).toBeVisible();
   });
 
   test('last-added and random pages render', async ({ page }) => {

@@ -26,8 +26,8 @@ export function TagCloud() {
     }, []);
 
     const getFontSize = (count: number, maxCount: number) => {
-        const minSize = 1; // text-base
-        const maxSize = 2.25; // text-4xl
+        const minSize = 0.875;
+        const maxSize = 1.5;
         if (maxCount === 0) return `${minSize}rem`;
         const size = minSize + (maxSize - minSize) * (count / maxCount);
         return `${size}rem`;
@@ -68,7 +68,7 @@ export function TagCloud() {
     };
 
     return (
-        <div className="tag-cloud-container relative w-full overflow-hidden py-4 my-8 bg-card border-y" role="region" aria-label={t.home.tagCloud}>
+        <div className="tag-cloud-container relative w-full overflow-hidden py-2 my-8 bg-card border-y" role="region" aria-label={t.home.tagCloud}>
             <div className="tag-cloud-fade absolute inset-0 pointer-events-none bg-gradient-to-r from-background via-transparent to-background z-10" />
              <div
                 className="tag-cloud-track flex gap-4 animate-scroll w-max"

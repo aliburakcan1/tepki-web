@@ -92,11 +92,21 @@ one page, not an exact catalog count.
 Random-video server requests use `cache: 'no-store'` without timed revalidation,
 so each request fetches a fresh selection without conflicting Next.js cache options.
 
-The footer displays the active published video count returned by
+The footer displays the count of annotations not marked deleted returned by
 `GET /api/stats/public`, revalidated every 15 minutes. The service also caches
 the count for 15 minutes, so it can be up to 30 minutes old. Deploy the service
 endpoint before deploying the footer. If the count is unavailable, the footer
-remains usable and the server logs the failure.
+remains usable and the server logs the failure. This counts annotations whose
+`is_deleted` is not `true`, including records with no such field; it does not
+check whether the associated tweet has been deleted.
+
+The Popular page's "This year" filter uses the current calendar year beginning
+January 1 at 00:00 UTC. It requires the service's `period: "year"` support;
+deploy the service change before deploying this frontend.
+
+Video detail pages advertise a generated 1200×630 branded title image for
+Open Graph and X large-image cards. This is not a video thumbnail or an inline
+player; actual rendering depends on the sharing platform.
 
 All public video proxies and server-side fetches preserve the ingress
 `X-Forwarded-For` chain. The ingress must append/replace it using the actual peer,

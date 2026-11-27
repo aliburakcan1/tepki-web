@@ -15,7 +15,7 @@ http.createServer(async (request, response) => {
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
   if (request.url === "/api/stats/public") return send(200, { video_count: 12345 });
   if (request.url === "/api/suggestions") {
-    return send(200, { people: [], tags: [], program: [], music: [], animal: [], sport: [] });
+    return send(200, { people: [], tags: ["fixture"], program: [], music: [], animal: [], sport: [] });
   }
   if (request.url === "/log/click") return send(200, { status: "logged" });
   if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {
@@ -49,6 +49,7 @@ http.createServer(async (request, response) => {
     return video ? send(200, video) : send(404, { detail: "Video not found" });
   }
   if (url.pathname === "/api/get_popular_videos") {
+    if (query.period === "year") return send(200, { videos: [videos[24]] });
     return send(200, { videos: videos.slice(0, limit) });
   }
   if (url.pathname === "/api/videos" || url.pathname === "/api/similar_videos") {

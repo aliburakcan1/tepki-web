@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: VideoPageProps): Promise<Meta
                 : `Tepki'de ${video.title} videosunu izle.`,
         },
         twitter: {
-            card: 'summary',
+            card: 'summary_large_image',
             title: video.title,
             description: video.description && video.description !== 'No description available.'
                 ? video.description

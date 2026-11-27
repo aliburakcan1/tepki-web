@@ -110,10 +110,10 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
   };
 };
 
-export const getPopularVideos = async (days: number = 7, limit: number = 12): Promise<Video[]> => {
+export const getPopularVideos = async (days: number = 7, limit: number = 12, period?: 'year'): Promise<Video[]> => {
   const response: { videos: any[] } | null = await fetchFromBackend('/api/get_popular_videos', {
     method: 'POST',
-    body: JSON.stringify({ days, limit })
+    body: JSON.stringify({ days, limit, period })
   });
   if (!response || !response.videos) return [];
   return response.videos.map(transformVideo);
