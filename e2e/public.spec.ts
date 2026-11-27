@@ -136,6 +136,16 @@ test.describe('public pages', () => {
     }
   });
 
+  test('video details display legacy and multi-value categories', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/video/fixture-video-24');
+    for (const value of ['First show', 'Second show', 'Painting', 'Theatre']) {
+      await expect(page.getByRole('link', { name: value, exact: true })).toHaveAttribute('href', `/?query=${encodeURIComponent(value)}`);
+    }
+    await page.goto('/video/fixture-video-23');
+    await expect(page.getByRole('link', { name: 'Legacy show', exact: true })).toBeVisible();
+  });
+
   test('video pages advertise a generated large share image', async ({ page, request }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/video/fixture-video-1');

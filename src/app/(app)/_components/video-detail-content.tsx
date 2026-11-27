@@ -34,9 +34,9 @@ export function VideoDetailContent({ video, children }: { video: Video; children
                                 <strong>{CATEGORY_EMOJIS.people} {t.videoDetail.people}:</strong> {video.people.filter(p => p !== '-').join(', ')}
                             </div>
                         )}
-                        {video.program && video.program !== '-' && (
+                        {video.program && video.program.length > 0 && (
                             <div>
-                                <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> {video.program}
+                                <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> {video.program.join(', ')}
                             </div>
                         )}
                         {video.music && Array.isArray(video.music) && video.music.filter(m => m !== '-').length > 0 && (
@@ -52,6 +52,11 @@ export function VideoDetailContent({ video, children }: { video: Video; children
                         {video.sport && Array.isArray(video.sport) && video.sport.filter(s => s !== '-').length > 0 && (
                             <div>
                                 <strong>{CATEGORY_EMOJIS.sport} {t.videoDetail.sport}:</strong> {video.sport.filter(s => s !== '-').join(', ')}
+                            </div>
+                        )}
+                        {video.art && video.art.length > 0 && (
+                            <div>
+                                <strong>{CATEGORY_EMOJIS.art} {t.videoDetail.art}:</strong> {video.art.join(', ')}
                             </div>
                         )}
                     </div>

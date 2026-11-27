@@ -162,9 +162,11 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                                         ))}
                                                     </div>
                                                 )}
-                                                {displayVideo.program && displayVideo.program !== '-' && (
+                                                {displayVideo.program && displayVideo.program.length > 0 && (
                                                     <div>
-                                                        <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> <Link href={`/?query=${encodeURIComponent(displayVideo.program)}`} className="hover:text-primary hover:underline transition-colors">{displayVideo.program}</Link>
+                                                        <strong>{CATEGORY_EMOJIS.program} {t.videoDetail.program}:</strong> {displayVideo.program.map((program, i) => (
+                                                            <span key={program}><Link href={`/?query=${encodeURIComponent(program)}`} className="hover:text-primary hover:underline transition-colors">{program}</Link>{i < displayVideo.program!.length - 1 && ', '}</span>
+                                                        ))}
                                                     </div>
                                                 )}
                                                 {displayVideo.music && Array.isArray(displayVideo.music) && displayVideo.music.filter(m => m !== '-').length > 0 && (
@@ -194,6 +196,13 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                                                 <Link href={`/?query=${encodeURIComponent(sport)}`} className="hover:text-primary hover:underline transition-colors">{sport}</Link>
                                                                 {i < displayVideo.sport!.filter(s => s !== '-').length - 1 && ', '}
                                                             </span>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {displayVideo.art && displayVideo.art.length > 0 && (
+                                                    <div>
+                                                        <strong>{CATEGORY_EMOJIS.art} {t.videoDetail.art}:</strong> {displayVideo.art.map((art, i) => (
+                                                            <span key={art}><Link href={`/?query=${encodeURIComponent(art)}`} className="hover:text-primary hover:underline transition-colors">{art}</Link>{i < displayVideo.art!.length - 1 && ', '}</span>
                                                         ))}
                                                     </div>
                                                 )}

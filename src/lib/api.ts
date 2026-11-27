@@ -62,10 +62,11 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
     author: apiVideo.author || 'Unknown Author',
     author_username: apiVideo.author_username,
     people: Array.isArray(apiVideo.people) ? apiVideo.people : [],
-    program: apiVideo.program || undefined,
+    program: videoLabels(apiVideo.program),
     music: videoLabels(apiVideo.music),
     animal: videoLabels(apiVideo.animal),
     sport: videoLabels(apiVideo.sport),
+    art: videoLabels(apiVideo.art),
     has_more_reacts: apiVideo.has_more_reacts,
     score: apiVideo.score,
   };
