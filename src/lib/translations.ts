@@ -70,6 +70,7 @@ export const translations = {
     },
     // Video Detail Page
     videoDetail: {
+      sourceAccount: 'Kaynak hesap',
       people: 'İnsanlar',
       program: 'Program',
       music: 'Müzik',
@@ -218,6 +219,7 @@ export const translations = {
     },
     // Video Detail Page
     videoDetail: {
+      sourceAccount: 'Source account',
       people: 'People',
       program: 'Program',
       music: 'Music',

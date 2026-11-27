@@ -22,6 +22,13 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
 
             {/* Video Metadata */}
             <div className="flex flex-wrap gap-2 mb-4 text-sm text-muted-foreground">
+                {typeof video.author_username === 'string' && /^[A-Za-z0-9_]{1,15}(?![\s\S])/.test(video.author_username) && (
+                    <span>{t.videoDetail.sourceAccount}:{' '}
+                        <a href={`https://x.com/${video.author_username}`} target="_blank" rel="noopener nofollow" className="hover:text-primary hover:underline transition-colors">
+                            @{video.author_username}
+                        </a>
+                    </span>
+                )}
                 {video.people && video.people.filter(p => p !== '-').length > 0 && (
                     <span>{CATEGORY_EMOJIS.people} {video.people.filter(p => p !== '-').map((person, i) => (
                         <span key={person}>

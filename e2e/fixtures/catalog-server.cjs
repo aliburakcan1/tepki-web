@@ -4,6 +4,8 @@ const videos = Array.from({ length: 25 }, (_, index) => ({
   tweet_id: (1900000000000000000n + BigInt(25 - index)).toString(),
   title: `Fixture video ${25 - index}`,
   url: `https://x.com/i/status/${1900000000000000000n + BigInt(25 - index)}`,
+  ...(index === 0 ? { author_username: "fixture_source" } : {}),
+  ...(index === 1 ? { author_username: "bad/name" } : {}),
 }));
 
 http.createServer(async (request, response) => {
