@@ -47,6 +47,7 @@ export const translations = {
       daily: 'Günlük',
       weekly: 'Haftalık',
       monthly: 'Aylık',
+      yearly: 'Bu yıl',
     },
     // Last Added Page
     lastAdded: {
@@ -193,6 +194,7 @@ export const translations = {
       daily: 'Daily',
       weekly: 'Weekly',
       monthly: 'Monthly',
+      yearly: 'This year',
     },
     // Last Added Page
     lastAdded: {

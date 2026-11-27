@@ -97,6 +97,17 @@ test.describe('public pages', () => {
     await expect(page.locator(videoLinks).first()).toBeVisible();
   });
 
+  test('popular page requests and displays this year results', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/popular');
+    await expect(page.locator('a[href="/video/fixture-video-25"]').first()).toBeVisible();
+    await page.getByRole('button', { name: /^(This year|Bu yıl)$/ }).click();
+    await expect(page.locator('a[href="/video/fixture-video-1"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/video/fixture-video-25"]')).toHaveCount(0);
+    await page.getByRole('button', { name: /^(Monthly|Aylık)$/ }).click();
+    await expect(page.locator('a[href="/video/fixture-video-25"]').first()).toBeVisible();
+  });
+
   test('last-added and random pages render', async ({ page }) => {
     await page.goto('/last-added');
     await expect(page.locator(videoLinks).first()).toBeVisible();

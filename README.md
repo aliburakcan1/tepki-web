@@ -92,6 +92,10 @@ one page, not an exact catalog count.
 Random-video server requests use `cache: 'no-store'` without timed revalidation,
 so each request fetches a fresh selection without conflicting Next.js cache options.
 
+The Popular page's "This year" filter uses the current calendar year beginning
+January 1 at 00:00 UTC. It requires the service's `period: "year"` support;
+deploy the service change before deploying this frontend.
+
 All public video proxies and server-side fetches preserve the ingress
 `X-Forwarded-For` chain. The ingress must append/replace it using the actual peer,
 and the backend must trust only the known web/ingress addresses through

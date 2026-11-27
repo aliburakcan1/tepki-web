@@ -10,7 +10,7 @@ import { useState, useTransition, useEffect } from "react";
 import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 
-type Filter = 'daily' | 'weekly' | 'monthly';
+type Filter = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 // Streaming video item with staggered animation
 function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: number; isVisible: boolean }) {
@@ -88,10 +88,11 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
     const { t } = useLanguage();
     const { logClick } = useActivityLogger();
 
-    const filters: { value: Filter, label: string, days: number }[] = [
+    const filters: { value: Filter, label: string, days: number, period?: 'year' }[] = [
         { value: 'daily', label: t.popular.daily, days: 1 },
         { value: 'weekly', label: t.popular.weekly, days: 7 },
         { value: 'monthly', label: t.popular.monthly, days: 30 },
+        { value: 'yearly', label: t.popular.yearly, days: 7, period: 'year' },
     ];
 
     const handleFilterChange = (filter: Filter) => {
@@ -102,7 +103,7 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
         if (selectedFilter) {
             logClick('navigation_click', undefined, {
                 filter_type: filter,
-                filter_days: selectedFilter.days,
+                ...(selectedFilter.period ? { filter_period: selectedFilter.period } : { filter_days: selectedFilter.days }),
                 source: 'popular_page',
                 action: 'filter_change'
             });
@@ -110,7 +111,7 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
         
         startTransition(async () => {
             if (selectedFilter) {
-                const newVideos = await getPopularVideosAction(selectedFilter.days);
+                const newVideos = await getPopularVideosAction(selectedFilter.days, 12, selectedFilter.period);
                 setVideos(newVideos);
                 setStreamKey(prev => prev + 1); // Trigger re-streaming
             }
@@ -119,7 +120,7 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
 
     return (
         <>
-            <div className="flex justify-center gap-2 mb-8">
+            <div className="flex flex-wrap justify-center gap-2 mb-8">
                 {filters.map(filter => (
                     <Button
                         key={filter.value}

@@ -48,6 +48,7 @@ http.createServer(async (request, response) => {
     return video ? send(200, video) : send(404, { detail: "Video not found" });
   }
   if (url.pathname === "/api/get_popular_videos") {
+    if (query.period === "year") return send(200, { videos: [videos[24]] });
     return send(200, { videos: videos.slice(0, limit) });
   }
   if (url.pathname === "/api/videos" || url.pathname === "/api/similar_videos") {
