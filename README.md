@@ -92,6 +92,10 @@ one page, not an exact catalog count.
 Random-video server requests use `cache: 'no-store'` without timed revalidation,
 so each request fetches a fresh selection without conflicting Next.js cache options.
 
+The Popular page's "This year" filter uses the current calendar year beginning
+January 1 at 00:00 UTC. It requires the service's `period: "year"` support;
+deploy the service change before deploying this frontend.
+
 Video detail pages advertise a generated 1200×630 branded title image for
 Open Graph and X large-image cards. This is not a video thumbnail or an inline
 player; actual rendering depends on the sharing platform.
