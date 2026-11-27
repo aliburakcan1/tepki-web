@@ -14,7 +14,7 @@ http.createServer(async (request, response) => {
   };
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
   if (request.url === "/api/suggestions") {
-    return send(200, { people: [], tags: [], program: [], music: [], animal: [], sport: [] });
+    return send(200, { people: [], tags: ["fixture"], program: [], music: [], animal: [], sport: [] });
   }
   if (request.url === "/log/click") return send(200, { status: "logged" });
   if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {

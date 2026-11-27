@@ -22,7 +22,7 @@ export const translations = {
     // Home Page
     home: {
       title: 'Tepki',
-      subtitle: 'Bir içerik evreni keşfedin 🪐. Belirli videolar arayın veya yolculuğunuza başlamak için aşağıdaki etiket bulutunu kullanın.',
+      subtitle: 'Bir içerik evreni keşfedin 🪐 Belirli videolar arayın veya yolculuğunuza başlamak için aşağıdaki etiket bulutunu kullanın.',
       tagCloud: 'Video etiketleri',
       resultsFor: 'Sonuçlar:',
       searchingFor: 'aranıyor',
@@ -169,7 +169,7 @@ export const translations = {
     // Home Page
     home: {
       title: 'Tepki',
-      subtitle: 'Discover a universe of content 🪐. Search for specific videos or use the tag cloud below to start your journey.',
+      subtitle: 'Discover a universe of content 🪐 Search for specific videos or use the tag cloud below to start your journey.',
       tagCloud: 'Video tags',
       resultsFor: 'Results for',
       searchingFor: 'Searching for',
