@@ -118,6 +118,24 @@ test.describe('public pages', () => {
     await expect(page.getByRole('button', { name: /favorite|favori/i }).first()).toBeVisible();
   });
 
+  test('video detail links only a valid source account', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/video/fixture-video-25');
+    const source = page.getByRole('link', { name: '@fixture_source' });
+    await expect(source).toBeVisible();
+    await expect(source).toHaveAttribute('href', 'https://x.com/fixture_source');
+    await expect(source).toHaveAttribute('target', '_blank');
+    await expect(source).toHaveAttribute('rel', 'noopener nofollow');
+    await expect(page.getByText('Kaynak hesap:', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect(page.getByText('Source account:', { exact: false })).toBeVisible();
+    for (const slug of ['fixture-video-24', 'fixture-video-1']) {
+      await page.goto(`/video/${slug}`);
+      await expect(page.locator('a[href^="https://x.com/"]')).toHaveCount(0);
+    }
+  });
+
   test('video pages advertise a generated large share image', async ({ page, request }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/video/fixture-video-1');

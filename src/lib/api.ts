@@ -60,6 +60,7 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
     description: apiVideo.description || 'No description available.',
     duration: apiVideo.duration || 'N/A',
     author: apiVideo.author || 'Unknown Author',
+    author_username: apiVideo.author_username,
     people: Array.isArray(apiVideo.people) ? apiVideo.people : [],
     program: apiVideo.program || undefined,
     music: videoLabels(apiVideo.music),

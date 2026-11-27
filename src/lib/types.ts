@@ -9,6 +9,7 @@ export interface Video {
   description?: string;
   duration?: string;
   author?: string;
+  author_username?: string | null;
   people?: string[];
   program?: string;
   music?: string[];
