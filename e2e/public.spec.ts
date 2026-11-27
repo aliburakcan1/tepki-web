@@ -24,10 +24,34 @@ test.describe('public pages', () => {
     await expect(page.getByRole('heading', { level: 1, name: /Tepki/ })).toBeVisible();
     await expect(page.getByRole('searchbox', { name: /Video ara|Search videos/ })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await expect(page.getByText('Bir içerik evreni keşfedin 🪐', { exact: false })).not.toContainText('🪐.');
 
     await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
     await page.getByRole('menuitem', { name: /English/ }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByText('Discover a universe of content 🪐', { exact: false })).not.toContainText('🪐.');
+  });
+
+  test('home navigation stays inside the viewport and tag text is compact', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const nav = page.getByRole('navigation', { name: /Ana gezinme|Primary navigation/ }).filter({ visible: true });
+      const bounds = await nav.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThan(0);
+      expect(bounds!.x + bounds!.width).toBeLessThan(width);
+      const account = page.getByRole('navigation', { name: /Hesap gezinme|Account navigation/ });
+      await expect(account).toBeVisible();
+      const accountBounds = await account.boundingBox();
+      expect(accountBounds!.x).toBeGreaterThanOrEqual(bounds!.x + bounds!.width);
+      expect(accountBounds!.x + accountBounds!.width).toBeLessThanOrEqual(width);
+      const tag = page.getByRole('button', { name: /#fixture/ });
+      await expect(tag).toBeVisible();
+      const fontSize = await tag.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+      expect(fontSize).toBeLessThanOrEqual(24);
+    }
   });
 
   test('robots metadata route advertises the sitemap and protects app-only paths', async ({ request }) => {
