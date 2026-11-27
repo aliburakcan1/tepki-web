@@ -37,8 +37,10 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
                         </span>
                     ))}</span>
                 )}
-                {video.program && video.program !== '-' && (
-                    <span>{CATEGORY_EMOJIS.program} <Link href={`/?query=${encodeURIComponent(video.program)}`} className="hover:text-primary hover:underline transition-colors">{video.program}</Link></span>
+                {video.program && video.program.length > 0 && (
+                    <span>{CATEGORY_EMOJIS.program} {video.program.map((program, i) => (
+                        <span key={program}><Link href={`/?query=${encodeURIComponent(program)}`} className="hover:text-primary hover:underline transition-colors">{program}</Link>{i < video.program!.length - 1 && ', '}</span>
+                    ))}</span>
                 )}
                 {video.music && video.music.filter(m => m !== '-').length > 0 && (
                     <span>{CATEGORY_EMOJIS.music} {video.music.filter(m => m !== '-').map((song, i) => (
@@ -62,6 +64,11 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
                             <Link href={`/?query=${encodeURIComponent(sport)}`} className="hover:text-primary hover:underline transition-colors">{sport}</Link>
                             {i < video.sport!.filter(s => s !== '-').length - 1 && ', '}
                         </span>
+                    ))}</span>
+                )}
+                {video.art && video.art.length > 0 && (
+                    <span>{CATEGORY_EMOJIS.art} {video.art.map((art, i) => (
+                        <span key={art}><Link href={`/?query=${encodeURIComponent(art)}`} className="hover:text-primary hover:underline transition-colors">{art}</Link>{i < video.art!.length - 1 && ', '}</span>
                     ))}</span>
                 )}
             </div>

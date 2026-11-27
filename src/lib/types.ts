@@ -11,10 +11,11 @@ export interface Video {
   author?: string;
   author_username?: string | null;
   people?: string[];
-  program?: string;
+  program?: string[];
   music?: string[];
   animal?: string[];
   sport?: string[];
+  art?: string[];
   has_more_reacts?: boolean;
   score?: number;
 }
