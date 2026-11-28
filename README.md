@@ -240,3 +240,10 @@ The first `page_view` in each browser tab session includes the referrer hostname
 and any `utm_source`, `utm_medium`, or `utm_campaign` values in event metadata.
 Referrer paths and unrelated query parameters are not sent. The tab-scoped
 `sessionStorage` marker prevents later page views from repeating attribution.
+
+## Bot and client metadata
+
+The click-log proxy forwards the incoming browser `User-Agent` to the service
+as `X-Client-User-Agent` (up to 512 characters). The service logs it with a
+best-effort `is_bot` classification and adds `is_bot` to the New Relic
+transaction. This is an analytics hint, not a security or access-control signal.

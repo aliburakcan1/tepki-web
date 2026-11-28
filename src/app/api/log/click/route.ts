@@ -17,12 +17,18 @@ export async function POST(request: NextRequest) {
     // Forward the request to the backend API
     const backendUrl = `${API_BASE_URL}/log/click`;
     
+    const backendHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Session-Id': body.session_id,
+    };
+    const clientUserAgent = request.headers.get('user-agent')?.slice(0, 512);
+    if (clientUserAgent) {
+      backendHeaders['X-Client-User-Agent'] = clientUserAgent;
+    }
+
     const response = await fetch(backendUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Session-Id': body.session_id,
-      },
+      headers: backendHeaders,
       body: JSON.stringify(body),
     });
 

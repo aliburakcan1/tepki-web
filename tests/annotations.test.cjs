@@ -5,6 +5,66 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
+test("click log proxy forwards the browser user agent only in its service header", async () => {
+  const previousFetch = global.fetch;
+  const previousApiBase = process.env.API_BASE_URL;
+  const calls = [];
+  process.env.API_BASE_URL = "https://service.example";
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, json: async () => ({ status: "logged" }) };
+  };
+  try {
+    const { POST } = load(path.join("src", "app", "api", "log", "click", "route.ts"), {
+      "next/server": { NextResponse: { json: (body, init) => ({ body, init }) } },
+    });
+    const event = { event_type: "page_view", session_id: "session-1", page: "/" };
+    await POST({ json: async () => event, headers: new Headers({ "user-agent": "Googlebot/2.1" }) });
+    await POST({ json: async () => event, headers: new Headers() });
+
+    assert.equal(calls[0].url, "https://service.example/log/click");
+    assert.equal(calls[0].options.headers["X-Client-User-Agent"], "Googlebot/2.1");
+    assert.equal(calls[0].options.headers["X-Session-Id"], "session-1");
+    assert.deepEqual(JSON.parse(calls[0].options.body), event);
+    assert.equal(Object.hasOwn(calls[1].options.headers, "X-Client-User-Agent"), false);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL;
+    else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
+test("server-side click logging forwards the incoming browser user agent", async () => {
+  const previousFetch = global.fetch;
+  const previousApiBase = process.env.API_BASE_URL;
+  const calls = [];
+  process.env.API_BASE_URL = "https://service.example";
+  global.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, json: async () => ({ status: "logged" }) };
+  };
+  try {
+    const { logClick } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": { videoLabels: () => [] },
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers({ "user-agent": "Googlebot/2.1" }),
+      },
+      "./backend-headers": { backendHeaders: () => ({}) },
+    });
+    await logClick({ event_type: "page_view", session_id: "session-1", page: "/" });
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://service.example/log/click");
+    assert.equal(calls[0].options.headers.get("X-Client-User-Agent"), "Googlebot/2.1");
+  } finally {
+    global.fetch = previousFetch;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL;
+    else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
 test("traffic attribution captures referrer host and supported UTM values once per tab session", () => {
   const { getTrafficAttribution, claimFirstPageViewAttribution } = load("src/lib/traffic-attribution.ts");
   const metadata = getTrafficAttribution(
