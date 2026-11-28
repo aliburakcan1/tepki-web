@@ -6,13 +6,15 @@ const tweetId = '1942141071560937982';
 const newTweetId = '1942141071560937999';
 const fields = {
   title: 'Controlled published annotation', content: 'Published dialogue',
-  people: ['Person'], tags: ['Tag'], program: 'Example show', music: 'Example song', animal: '', sport: '',
+  people: ['Person'], tags: ['Tag'], program: ['Example show'], music: ['Example song'], animal: [], sport: [], art: [],
 };
 const vocabulary = ['Şaşkın', 'Komik', 'Kızgın'];
 const calls: string[] = [];
+let savedFields: typeof fields | null = null;
 
 async function prepare(page: Page) {
   calls.length = 0;
+  savedFields = null;
   let draft: typeof fields | null = null;
   const now = Math.floor(Date.now() / 1000);
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -60,7 +62,7 @@ async function prepare(page: Page) {
     if (path === 'suggestions') {
       calls.push('suggestions');
       return route.fulfill({ json: {
-        values: { tags: ['Komik', 'Kızgın'], people: ['Kemal Sunal'], program: ['Hababam Sınıfı'], music: [], animal: [], sport: [] },
+        values: { tags: ['Komik', 'Kızgın'], people: ['Kemal Sunal'], program: ['Hababam Sınıfı'], music: [], animal: [], sport: [], art: [] },
         available: true, sources: 3,
       } });
     }
@@ -69,7 +71,7 @@ async function prepare(page: Page) {
       const body = route.request().postDataJSON();
       const saving = path.startsWith('drafts/');
       calls.push(saving ? 'save' : 'publish');
-      if (saving) draft = body.fields;
+      if (saving) { draft = body.fields; savedFields = body.fields; }
       const stamp = new Date().toISOString();
       return route.fulfill({ json: {
         id: 'controlled-contribution', tweet_id: newTweetId, fields: draft,
@@ -115,8 +117,8 @@ test('editor is centered, prefilled and responsive with context in the same form
   await expect(page.getByLabel(/Videoda söylenenler|Spoken words/)).toHaveValue(fields.content);
   await expect(page.locator('details')).toHaveCount(0);
   const main = page.getByRole('region', { name: /Temel bilgiler|Main information/ });
-  await expect(main.locator('[data-field="program"]')).toHaveValue(fields.program);
-  await expect(main.locator('[data-field="music"]')).toHaveValue(fields.music);
+  await expect(main.getByRole('button', { name: /: Example show$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /: Example song$/ })).toBeVisible();
   for (const [width, height] of [[1600, 1000], [1366, 768], [1000, 1000], [390, 844]]) {
     await page.setViewportSize({ width, height });
     const metrics = await page.evaluate(() => {
@@ -172,7 +174,7 @@ test('keyboard-first flow: validation, chips, suggestions, shortcuts and next tw
   await suggestions.getByRole('button', { name: 'Kemal Sunal' }).click();
   await expect(page.getByRole('button', { name: /: Kemal Sunal$/ })).toBeVisible();
   await suggestions.getByRole('button', { name: 'Hababam Sınıfı' }).click();
-  await expect(page.locator('[data-field="program"]')).toHaveValue('Hababam Sınıfı');
+  await expect(page.getByRole('button', { name: /: Hababam Sınıfı$/ })).toBeVisible();
 
   await page.keyboard.press('Control+s');
   await expect.poll(() => calls.includes('save')).toBe(true);
@@ -185,6 +187,43 @@ test('keyboard-first flow: validation, chips, suggestions, shortcuts and next tw
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/annotate/${tweetId}$`));
   await expect(page.locator('[data-field="title"]')).toHaveValue(fields.title);
+});
+
+test('multi-value context fields accept free text and save as lists', async ({ page }) => {
+  await prepare(page);
+  await login(page, `/annotate/${newTweetId}`);
+  await page.locator('[data-field="title"]').fill('Multi-value test');
+  const animal = page.locator('[data-field="animal"]');
+  await animal.fill('Cat');
+  await animal.press('Enter');
+  await animal.fill('Dog');
+  await animal.press(',');
+  const program = page.locator('[data-field="program"]');
+  await program.fill('First show');
+  await program.press('Enter');
+  await program.fill('Second show');
+  await program.press('Enter');
+  const art = page.locator('[data-field="art"]');
+  await art.fill('Painting');
+  await art.press('Enter');
+  const music = page.locator('[data-field="music"]');
+  await music.fill('First song');
+  await music.press('Enter');
+  await music.fill('Second song');
+  await music.press(',');
+  const sport = page.locator('[data-field="sport"]');
+  await sport.fill('Football');
+  await sport.press('Enter');
+  await sport.fill('Tennis');
+  await sport.press('Enter');
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => savedFields?.animal).toEqual(['Cat', 'Dog']);
+  expect(savedFields?.program).toEqual(['First show', 'Second show']);
+  expect(savedFields?.art).toEqual(['Painting']);
+  expect(savedFields?.music).toEqual(['First song', 'Second song']);
+  expect(savedFields?.sport).toEqual(['Football', 'Tennis']);
+  await page.keyboard.press('Control+Enter');
+  await expect.poll(() => calls.includes('publish')).toBe(true);
 });
 
 test('catalog retains URL pagination and search, and embeds only the selected tweet', async ({ page }) => {

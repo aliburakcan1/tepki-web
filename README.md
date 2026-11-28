@@ -21,8 +21,8 @@ The editor is laptop-first (tuned for 1366×768): a compact sticky toolbar holds
 back, status, save state, a "next tweet" input and Save/Publish, while a
 two-column layout keeps the sticky preview on the left and fields on the right.
 All fields live in one form: the "other details" (film/series/show, music,
-sport, animal) are always visible in the same card below tags and people, with
-no separate or collapsible panel. Tags and people are chip inputs: Enter, comma
+sport, animal, art) are always visible in the same card below tags and people, with
+no separate or collapsible panel. All these fields, tags and people are chip inputs: Enter, comma
 or Tab adds, ↑/↓ picks vocabulary suggestions, Backspace removes the last chip
 and pasting comma/newline separated lists creates several chips. A
 "suggestions from similar videos" box offers one-click values from semantically
@@ -56,6 +56,18 @@ verifies identity, ownership and the `admin: true` Firebase custom claim on ever
 protected operation. See the service README for Firebase Admin, MongoDB
 transactions and read-only Firebase user listing. No service credentials belong in
 `NEXT_PUBLIC_*` variables.
+
+The editor sends `X-Annotation-Schema-Version: 2`; the proxy forwards that version
+and blocks old browser tabs with an explicit refresh error. Before forwarding any
+write, the proxy checks the authenticated service's `/api/annotations/me`
+response for `schema_version: 2`, preventing writes to a service that has not yet
+been upgraded. Legacy scalar responses and missing art values still load as lists.
+Deploy the compatibility-first public UI (PR #19), then fully deploy the v2
+service, then this editor. Old editor tabs must refresh; preserve any unsaved
+input before refreshing. During the service/web transition, editing can be
+temporarily unavailable, but public browsing is unchanged. Do not roll the
+service back to v1 after list writes or migration; a web rollback can disable
+editing without removing the service's v2 protection.
 
 New tweets use the same browser-side X embed as the public catalog; no X API
 token or server-side metadata lookup is required. The backend validates the tweet

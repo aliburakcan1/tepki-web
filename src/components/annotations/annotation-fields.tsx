@@ -49,7 +49,7 @@ function useVocabulary(field: VocabularyField, search: string, enabled: boolean)
 }
 
 function ChipInput({ field, label, value, onChange, disabled }: {
-  field: "people" | "tags"; label: string; value: string[];
+  field: VocabularyField; label: string; value: string[];
   onChange: (value: string[]) => void; disabled: boolean;
 }) {
   const { t } = useLanguage();
@@ -137,31 +137,11 @@ function ChipInput({ field, label, value, onChange, disabled }: {
   );
 }
 
-function ScalarInput({ field, label, value, onChange, disabled }: {
-  field: "program" | "music" | "animal" | "sport"; label: string; value: string;
-  onChange: (value: string) => void; disabled: boolean;
-}) {
-  const { t } = useLanguage();
-  const id = useId();
-  const [focused, setFocused] = useState(false);
-  const { options, error } = useVocabulary(field, value, focused && !disabled);
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} data-field={field} value={value} disabled={disabled} maxLength={200} autoComplete="off"
-        placeholder={t.annotation.search} list={`${id}-options`} onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)} onChange={event => onChange(event.target.value)} />
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <datalist id={`${id}-options`}>{options.map(item => <option key={item} value={item} />)}</datalist>
-    </div>
-  );
-}
-
 interface FieldsProps {
   fields: AnnotationFields; onChange: (fields: AnnotationFields) => void; disabled?: boolean;
 }
 
-const DETAIL_FIELDS = ["program", "music", "sport", "animal"] as const;
+const DETAIL_FIELDS = ["program", "music", "sport", "animal", "art"] as const;
 
 export function AnnotationFieldsForm({ fields, onChange, disabled = false, titleError = "" }: FieldsProps & {
   titleError?: string;
@@ -197,7 +177,7 @@ export function AnnotationFieldsForm({ fields, onChange, disabled = false, title
         <p aria-hidden className="text-sm font-medium">{a.details}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {DETAIL_FIELDS.map(field => (
-            <ScalarInput key={field} field={field} label={a[field]} value={fields[field]} disabled={disabled}
+            <ChipInput key={field} field={field} label={a[field]} value={fields[field]} disabled={disabled}
               onChange={value => onChange({ ...fields, [field]: value })} />
           ))}
         </div>

@@ -21,7 +21,7 @@ function ReviewContribution({ item, onReviewed }: { item: Contribution; onReview
   const [error, setError] = useState("");
   const labels: Record<keyof AnnotationFields, string> = {
     title: a.heading, content: a.content, people: a.people, tags: a.tags,
-    program: a.program, music: a.music, animal: a.animal, sport: a.sport,
+    program: a.program, music: a.music, animal: a.animal, sport: a.sport, art: a.art,
   };
   const display = (value: string | string[] | undefined) => Array.isArray(value) ? value.join(", ") : value || "—";
 

@@ -6,7 +6,7 @@ import { useLanguage } from "@/context/language-provider";
 import { annotationApi, type AnnotationFields, type AnnotationSuggestions as Suggestions } from "@/lib/annotations";
 import { mergeValues } from "./annotation-fields";
 
-const ORDER = ["tags", "people", "program", "music", "sport", "animal"] as const;
+const ORDER = ["tags", "people", "program", "music", "sport", "animal", "art"] as const;
 
 export function AnnotationSuggestions({ tweetId, fields, onChange, disabled = false }: {
   tweetId: string; fields: AnnotationFields; onChange: (fields: AnnotationFields) => void; disabled?: boolean;
@@ -33,15 +33,13 @@ export function AnnotationSuggestions({ tweetId, fields, onChange, disabled = fa
   const same = (left: string, right: string) => left.toLocaleLowerCase("tr") === right.toLocaleLowerCase("tr");
   const groups = data ? ORDER.map(field => {
     const current = fields[field];
-    const values = Array.isArray(current)
-      ? data.values[field].filter(item => !current.some(existing => same(existing, item)))
-      : current.trim() ? [] : data.values[field];
+    const values = data.values[field].filter(item => !current.some(existing => same(existing, item)));
     return { field, values };
   }).filter(group => group.values.length > 0) : [];
 
   function add(field: (typeof ORDER)[number], item: string) {
     const current = fields[field];
-    onChange(Array.isArray(current) ? { ...fields, [field]: mergeValues(current, [item]) } : { ...fields, [field]: item });
+    onChange({ ...fields, [field]: mergeValues(current, [item]) });
   }
 
   const message = text.length < 3 ? a.suggestionsWaiting

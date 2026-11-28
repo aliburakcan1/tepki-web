@@ -114,6 +114,7 @@ test("annotation proxy only forwards allowlisted authenticated requests", async 
   const previousPublic = process.env.NEXT_PUBLIC_API_BASE_URL;
   const calls = [];
   global.fetch = async (url, options) => {
+    if (url.endsWith("/me")) return Response.json({ is_admin: true, schema_version: 2 });
     calls.push({ url, options });
     return Response.json({ values: ["cat"] });
   };
@@ -124,12 +125,13 @@ test("annotation proxy only forwards allowlisted authenticated requests", async 
     const invalid = await POST(new NextRequest("http://localhost/api/annotations/admin/login", { method: "POST" }), context("admin/login"));
     assert.equal(invalid.status, 404);
     assert.equal(calls.length, 0);
-    const headers = { Authorization: "Bearer test-token", "Content-Type": "application/json" };
+    const headers = { Authorization: "Bearer test-token", "Content-Type": "application/json", "X-Annotation-Schema-Version": "2" };
     const result = await GET(new NextRequest("http://localhost/api/annotations/vocabulary?field=tags&q=cat", { headers }), context("vocabulary"));
     assert.equal(result.status, 200);
     assert.equal(result.headers.get("cache-control"), "no-store");
     assert.equal(calls[0].url, "http://annotation-backend.invalid/api/annotations/vocabulary?field=tags&q=cat");
     assert.equal(calls[0].options.headers.Authorization, "Bearer test-token");
+    assert.equal(calls[0].options.headers["X-Annotation-Schema-Version"], "2");
     const saved = await PUT(new NextRequest("http://localhost/api/annotations/drafts/123", {
       method: "PUT", headers, body: JSON.stringify({ revision: 1 }),
     }), context("drafts/123"));
@@ -151,12 +153,26 @@ test("annotation proxy only forwards allowlisted authenticated requests", async 
     assert.equal(suggested.status, 200);
     assert.equal(calls[3].url, "http://annotation-backend.invalid/api/annotations/suggestions");
     assert.deepEqual(JSON.parse(calls[3].options.body), { tweet_id: "123", text: "kedi" });
-    global.fetch = async () => Response.json({ detail: "Revision conflict" }, { status: 409 });
+    global.fetch = async url => url.endsWith("/me")
+      ? Response.json({ schema_version: 2 })
+      : Response.json({ detail: "Revision conflict" }, { status: 409 });
     const conflict = await PUT(new NextRequest("http://localhost/api/annotations/drafts/123", {
       method: "PUT", headers, body: JSON.stringify({ revision: 1 }),
     }), context("drafts/123"));
     assert.equal(conflict.status, 409);
     assert.deepEqual(await conflict.json(), { detail: "Revision conflict" });
+    const outdated = await PUT(new NextRequest("http://localhost/api/annotations/drafts/123", {
+      method: "PUT", headers: { Authorization: headers.Authorization }, body: "{}",
+    }), context("drafts/123"));
+    assert.equal(outdated.status, 409);
+    assert.match((await outdated.json()).detail, /Refresh/);
+    const legacyCalls = [];
+    global.fetch = async url => { legacyCalls.push(url); return Response.json({ is_admin: true }); };
+    const legacyBackend = await POST(new NextRequest("http://localhost/api/annotations/contributions/id/submit", {
+      method: "POST", headers, body: JSON.stringify({ revision: 1 }),
+    }), context("contributions/id/submit"));
+    assert.equal(legacyBackend.status, 409);
+    assert.deepEqual(legacyCalls, ["http://annotation-backend.invalid/api/annotations/me"]);
     delete process.env.API_BASE_URL;
     delete process.env.NEXT_PUBLIC_API_BASE_URL;
     const unavailable = await GET(new NextRequest("http://localhost/api/annotations/me", { headers }), context("me"));
@@ -183,6 +199,7 @@ test("annotation client validates responses, preserves IDs and surfaces conflict
     const resolved = await annotationApi.resolve("18446744073709551615");
     assert.equal(resolved.tweet_id, "18446744073709551615");
     assert.equal(calls[0].options.headers.Authorization, "Bearer firebase-id-token");
+    assert.equal(calls[0].options.headers["X-Annotation-Schema-Version"], "2");
     assert.deepEqual(JSON.parse(calls[0].options.body), { input: "18446744073709551615" });
     global.fetch = async () => Response.json({ tweet_id: 123 });
     await assert.rejects(annotationApi.resolve("123"), /invalid response/);
@@ -327,14 +344,14 @@ test("annotation form shows contextual fields inline in the same form", () => {
     "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
     "@/lib/annotations": { annotationApi: {} },
   });
-  const fields = { title: "T", content: "", people: [], tags: [], program: "Show", music: "Song", sport: "", animal: "" };
+  const fields = { title: "T", content: "", people: [], tags: [], program: ["Show"], music: ["Song"], sport: [], animal: [], art: [] };
   const html = renderToStaticMarkup(React.createElement(AnnotationFieldsForm, { fields, onChange() {} }));
   assert.ok(!html.includes("<details"));
-  for (const field of ["title", "content", "tags", "people", "program", "music", "sport", "animal"]) {
+  for (const field of ["title", "content", "tags", "people", "program", "music", "sport", "animal", "art"]) {
     assert.ok(html.includes(`data-field="${field}"`), field);
   }
-  assert.ok(html.includes('value="Show"') && html.includes('value="Song"'));
-  for (const label of [copy.details, copy.program, copy.music, copy.sport, copy.animal]) assert.ok(html.includes(label));
+  assert.ok(html.includes(">Show</span>") && html.includes(">Song</span>"));
+  for (const label of [copy.details, copy.program, copy.music, copy.sport, copy.animal, copy.art]) assert.ok(html.includes(label));
 });
 
 test("catalog client validates response and forwards search and page through the proxy", async () => {
