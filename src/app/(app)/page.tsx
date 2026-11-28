@@ -2,7 +2,7 @@ import { Pagination } from "@/components/pagination";
 import { VideoGrid } from "@/components/video-grid";
 import { VideoCard } from "@/components/video-card";
 import { VideoSkeleton } from "@/components/twitter-video-embed";
-import { getLastAddedVideos, searchVideos } from "@/lib/api-server";
+import { getLastAddedVideos, getTrendingVideos, searchVideos } from "@/lib/api-server";
 import { Suspense, cache } from "react";
 import { HomeContent } from "./_components/home-content";
 import { SearchFallbackNotice } from "./_components/search-fallback-notice";
@@ -130,9 +130,10 @@ export default async function HomePage({ searchParams }: {
     const query = params?.query || '';
     const page = Number(params?.page) || 1;
     const sort = parseSearchSort(params?.sort);
+    const trending = query ? [] : (await getTrendingVideos(12)).videos;
 
     return (
-        <HomeContent query={query} page={page}>
+        <HomeContent query={query} page={page} trending={trending}>
             <Suspense fallback={null}>
                 <StreamingSearchFallbackNotice query={query} page={page} sort={sort} />
             </Suspense>

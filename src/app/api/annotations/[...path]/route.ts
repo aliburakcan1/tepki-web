@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const routes: Record<string, RegExp[]> = {
-  GET: [/^me$/, /^editor\/[0-9]{1,20}$/, /^vocabulary$/, /^mine$/, /^review$/, /^catalog$/, /^aliases$/],
-  POST: [/^resolve$/, /^suggestions$/, /^contributions\/[a-zA-Z0-9-]+\/submit$/, /^contributions\/[a-zA-Z0-9-]+\/review$/, /^aliases$/, /^aliases\/[a-f0-9]{24}\/delete$/],
+  GET: [/^me$/, /^editor\/[0-9]{1,20}$/, /^vocabulary$/, /^mine$/, /^review$/, /^catalog$/, /^aliases$/, /^trending$/],
+  POST: [/^resolve$/, /^suggestions$/, /^contributions\/[a-zA-Z0-9-]+\/submit$/, /^contributions\/[a-zA-Z0-9-]+\/review$/, /^aliases$/, /^aliases\/[a-f0-9]{24}\/delete$/, /^trending$/],
   PUT: [/^drafts\/[0-9]{1,20}$/, /^aliases\/[a-f0-9]{24}$/],
 };
 
