@@ -590,6 +590,34 @@ test("latest-video clients use has_more without total and reject failed or malfo
   } finally { global.fetch = previousFetch; }
 });
 
+test("trending API transforms curated and fallback responses", async () => {
+  const previousFetch = global.fetch;
+  global.fetch = async (url) => {
+    assert.ok(url.endsWith("/api/trending?limit=12"));
+    return Response.json({
+      videos: [{ tweet_id: "123", title: "Trending", url: "https://x.com/i/status/123" }],
+      source: "curated",
+      ends_at: "2026-12-01T00:00:00Z",
+    });
+  };
+  try {
+    const { getTrendingVideos } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+      "./backend-headers": load(path.join("src", "lib", "backend-headers.ts")),
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers(),
+      },
+    });
+    const result = await getTrendingVideos();
+    assert.equal(result.source, "curated");
+    assert.equal(result.videos[0].id, "123");
+    assert.equal(result.endsAt, "2026-12-01T00:00:00Z");
+  } finally {
+    global.fetch = previousFetch;
+  }
+});
+
 test("random videos stay uncached without conflicting revalidation", async () => {
   const previousFetch = global.fetch;
   const calls = [];

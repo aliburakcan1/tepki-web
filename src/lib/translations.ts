@@ -19,12 +19,14 @@ export const translations = {
       logIn: 'Giriş Yap',
       signUp: 'Kayıt Ol',
     },
+    trendingAdminTitle: 'Yükselenler',
     // Home Page
     home: {
       title: 'Tepki',
       subtitle: 'Bir içerik evreni keşfedin 🪐 Belirli videolar arayın veya yolculuğunuza başlamak için aşağıdaki etiket bulutunu kullanın.',
       tagCloud: 'Video etiketleri',
       resultsFor: 'Sonuçlar:',
+      trendingTitle: 'Yükselenler',
       searchingFor: 'aranıyor',
       loadingVideos: 'Videolar yükleniyor...',
       pleaseWait: 'İçeriği getirirken lütfen bekleyin',
@@ -174,12 +176,14 @@ export const translations = {
       logIn: 'Log In',
       signUp: 'Sign Up',
     },
+    trendingAdminTitle: 'Trending',
     // Home Page
     home: {
       title: 'Tepki',
       subtitle: 'Discover a universe of content 🪐 Search for specific videos or use the tag cloud below to start your journey.',
       tagCloud: 'Video tags',
       resultsFor: 'Results for',
+      trendingTitle: 'Trending',
       searchingFor: 'Searching for',
       loadingVideos: 'Loading videos...',
       pleaseWait: 'Please wait while we fetch the content',

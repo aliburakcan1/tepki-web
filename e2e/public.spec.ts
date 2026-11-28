@@ -155,6 +155,17 @@ test.describe('public pages', () => {
     await expect(failure).toHaveCount(0);
   });
 
+  test('merged home preserves the trending section and curated order', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/');
+    const trending = page.locator('section[aria-labelledby="trending-heading"]');
+    await expect(trending).toBeVisible();
+    await expect(trending.locator(videoLinks)).toHaveCount(3);
+    expect(await trending.locator(videoLinks).evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual([
+      '/video/fixture-video-25', '/video/fixture-video-24', '/video/fixture-video-23',
+    ]);
+  });
+
   test('home renders videos', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator(videoLinks).first()).toBeVisible();

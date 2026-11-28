@@ -8,8 +8,11 @@ import { Loader2 } from "lucide-react";
 import { ReactNode } from "react";
 import { VideoGrid } from "@/components/video-grid";
 import { NavigationProvider, useNavigation } from "@/context/navigation-provider";
+import type { Video } from "@/lib/types";
 
-function HomeContentInner({ query, page, children }: { query: string; page: number; children: ReactNode }) {
+function HomeContentInner({ query, page, children, trending }: {
+    query: string; page: number; children: ReactNode; trending: Video[];
+}) {
     const { t } = useLanguage();
     const { isPending } = useNavigation();
 
@@ -22,6 +25,15 @@ function HomeContentInner({ query, page, children }: { query: string; page: numb
             </section>
             
             <TagCloud />
+
+            {trending.length > 0 && (
+                <section className="my-12" aria-labelledby="trending-heading">
+                    <h2 id="trending-heading" className="text-3xl font-headline font-bold mb-6">
+                        {t.home.trendingTitle}
+                    </h2>
+                    <VideoGrid videos={trending} isLoading={false} />
+                </section>
+            )}
 
             <section className="my-12">
                 {query && (
@@ -42,10 +54,12 @@ function HomeContentInner({ query, page, children }: { query: string; page: numb
     );
 }
 
-export function HomeContent({ query, page, children }: { query: string; page: number; children: ReactNode }) {
+export function HomeContent({ query, page, children, trending = [] }: {
+    query: string; page: number; children: ReactNode; trending?: Video[];
+}) {
     return (
         <NavigationProvider>
-            <HomeContentInner query={query} page={page}>
+            <HomeContentInner query={query} page={page} trending={trending}>
                 {children}
             </HomeContentInner>
         </NavigationProvider>

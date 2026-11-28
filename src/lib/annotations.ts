@@ -68,6 +68,16 @@ export const suggestionsSchema = z.object({
 });
 export type AnnotationSuggestions = z.infer<typeof suggestionsSchema>;
 
+export const trendingListSchema = z.object({
+  id: z.string().optional(),
+  tweet_ids: z.array(z.string()),
+  starts_at: z.string().nullable(),
+  ends_at: z.string().nullable(),
+  editor_uid: z.string().optional(),
+  active: z.boolean(),
+});
+export type TrendingList = z.infer<typeof trendingListSchema>;
+
 export const peopleAliasSchema = z.object({
   id: z.string(),
   canonical_name: z.string(),
@@ -142,4 +152,11 @@ export const annotationApi = {
     }),
   deleteAlias: (current: PeopleAlias) =>
     request(`aliases/${current.id}/delete`, z.object({ deleted: z.literal(true) }), "POST", { revision: current.revision }),
+  trending: () => request("trending", trendingListSchema),
+  publishTrending: (tweetIds: string[], startsAt: string, endsAt: string) =>
+    request("trending", trendingListSchema, "POST", {
+      tweet_ids: tweetIds,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    }),
 };

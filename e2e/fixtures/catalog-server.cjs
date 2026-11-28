@@ -35,6 +35,9 @@ http.createServer(async (request, response) => {
   if (request.url === "/api/suggestions") {
     return send(200, { people: [], tags: ["fixture"], program: [], music: [], animal: [], sport: [] });
   }
+  if (request.method === "GET" && url.pathname === "/api/trending") {
+    return send(200, { videos: videos.slice(0, 3), source: "curated", ends_at: "2030-12-01T00:00:00Z" });
+  }
   if (request.url === "/log/click") return send(200, { status: "logged" });
   if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {
     return send(200, { videos: videos.slice(0, 1000) });
