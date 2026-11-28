@@ -123,6 +123,22 @@ export const getPopularVideos = async (days: number = 7, limit: number = 12, per
   return response.videos.map(transformVideo);
 };
 
+export const getTrendingVideos = async (limit: number = 12): Promise<{ videos: Video[]; source: 'curated' | 'popular'; endsAt: string | null }> => {
+  const response: { videos: any[]; source: 'curated' | 'popular'; ends_at: string | null } | null =
+    await fetchFromBackend(`/api/trending?limit=${limit}`, {
+      method: 'GET',
+      skipSession: true,
+    });
+  if (!response || !Array.isArray(response.videos)) {
+    return { videos: [], source: 'popular', endsAt: null };
+  }
+  return {
+    videos: response.videos.map(transformVideo),
+    source: response.source,
+    endsAt: response.ends_at,
+  };
+};
+
 export const getRandomVideo = async (): Promise<Video | null> => {
   const response = await fetchFromBackend('/api/get_random_reaction', {
     method: 'GET',
