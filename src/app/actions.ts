@@ -6,7 +6,6 @@ import {
   getVideoDetails,
   getRandomVideo,
   getTags,
-  logUserActivity,
   logClick
 } from '@/lib/api-server';
 import type { ClickEventPayload } from '@/lib/types';
@@ -25,10 +24,6 @@ export async function getDownloadLinkAction(tweetId: string) {
 
 export async function getTagsAction() {
   return await getTags();
-}
-
-export async function logUserActivityAction(activity: any) {
-  return await logUserActivity(activity);
 }
 
 export async function logClickAction(payload: ClickEventPayload) {
