@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { getCookie, setCookie } from '@/lib/utils';
 import { logUserActivityAction, logClickAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-provider';
+import { claimFirstPageViewAttribution, getTrafficAttribution } from '@/lib/traffic-attribution';
 
 const USER_ID_COOKIE = 'tepki_user_id';
 const ANONYMOUS_USER_ID_COOKIE_DAYS = 30;
@@ -14,6 +15,7 @@ export function ActivityTracker() {
   const searchParams = useSearchParams();
   const { user, loading } = useAuth();
   const lastAuthenticatedUserRef = useRef<string | null>(null);
+  const attributionCapturedRef = useRef(false);
 
   useEffect(() => {
     // Wait for auth to resolve so a logged-in user's session cookie isn't rotated as anonymous
@@ -64,11 +66,20 @@ export function ActivityTracker() {
       logUserActivityAction(activity);
       
       // Also log as a page view click event
+      let metadata: Record<string, string> | undefined;
+      if (!attributionCapturedRef.current) {
+        attributionCapturedRef.current = true;
+        if (claimFirstPageViewAttribution()) {
+          const attribution = getTrafficAttribution(document.referrer, window.location.search);
+          if (Object.keys(attribution).length > 0) metadata = attribution;
+        }
+      }
       logClickAction({
         event_type: 'page_view',
         session_id: sessionId,
         page: pathname,
         query: searchParams.get('q') || searchParams.get('query') || undefined,
+        metadata,
         timestamp: new Date().toISOString(),
       });
     };

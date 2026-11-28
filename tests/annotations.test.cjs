@@ -5,6 +5,45 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
+test("traffic attribution captures referrer host and supported UTM values once per tab session", () => {
+  const { getTrafficAttribution, claimFirstPageViewAttribution } = load("src/lib/traffic-attribution.ts");
+  const metadata = getTrafficAttribution(
+    "https://social.example/path?private=not-logged",
+    "?utm_source=x&utm_medium=social&utm_campaign=launch&utm_term=ignored",
+  );
+  assert.deepEqual(metadata, {
+    referrer: "social.example",
+    utm_source: "x",
+    utm_medium: "social",
+    utm_campaign: "launch",
+  });
+  assert.deepEqual(getTrafficAttribution("", "?query=not-logged"), {});
+
+  const values = new Map();
+  global.sessionStorage = {
+    getItem: key => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  try {
+    assert.equal(claimFirstPageViewAttribution(), true);
+    assert.equal(claimFirstPageViewAttribution(), false);
+    global.sessionStorage = {
+      getItem() {
+        throw new Error("storage blocked");
+      },
+      setItem() {},
+    };
+    assert.equal(claimFirstPageViewAttribution(), false);
+    assert.equal(warnings.length, 1);
+  } finally {
+    delete global.sessionStorage;
+    console.warn = originalWarn;
+  }
+});
+
 function load(relative, overrides = {}) {
   const filename = path.resolve(__dirname, "..", relative);
   const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {

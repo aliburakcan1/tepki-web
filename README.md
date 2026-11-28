@@ -233,3 +233,10 @@ rolling 30 days, refreshed on each page visit. Authenticated users retain the
 existing 365-day UID cookie. No separate visit ID or additional analytics
 fields are created; current activity events use this ID for correlation and
 the service's existing rate-limit key.
+
+## Traffic attribution
+
+The first `page_view` in each browser tab session includes the referrer hostname
+and any `utm_source`, `utm_medium`, or `utm_campaign` values in event metadata.
+Referrer paths and unrelated query parameters are not sent. The tab-scoped
+`sessionStorage` marker prevents later page views from repeating attribution.
