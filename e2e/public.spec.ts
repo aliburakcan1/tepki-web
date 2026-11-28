@@ -109,6 +109,42 @@ test.describe('public pages', () => {
     await expect(page.locator(videoLinks).first()).toBeVisible();
   });
 
+  test('search sorting preserves query, resets page and survives pagination and reload', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const events: Array<{ query?: string; metadata?: { sort?: string; source?: string } }> = [];
+    await page.context().addCookies([{
+      name: 'tepki_user_id', value: '00000000-0000-4000-8000-000000000004',
+      url: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
+    }]);
+    await page.route('**/api/log/click', route => {
+      const payload = route.request().postDataJSON();
+      if (payload.event_type === 'search_submit') events.push(payload);
+      return route.fulfill({ json: { status: 'logged' } });
+    });
+    await page.goto('/?query=fixture&page=2');
+    const sort = page.getByLabel(/Sıralama|Sort/, { exact: true });
+    await expect(sort).toHaveValue('relevance');
+    await sort.selectOption('newest');
+    await expect(page).toHaveURL(url => url.searchParams.get('query') === 'fixture'
+      && url.searchParams.get('sort') === 'newest' && !url.searchParams.has('page'));
+    await expect(page.locator(videoLinks).first()).toHaveAttribute('href', '/video/fixture-video-1');
+    await expect(page.getByText(/en ilgili 500 adaya|500 relevant candidates/)).toBeVisible();
+    await sort.selectOption('popular');
+    await expect(page.locator(videoLinks).first()).toHaveAttribute('href', '/video/fixture-video-13');
+    await expect.poll(() => events.map(event => event.metadata?.sort)).toEqual(['newest', 'popular']);
+    expect(events.every(event => event.query === 'fixture' && event.metadata?.source === 'sort_selector')).toBe(true);
+    await page.reload();
+    await expect(sort).toHaveValue('popular');
+    await expect(page.locator(videoLinks).first()).toHaveAttribute('href', '/video/fixture-video-13');
+    const next = page.getByRole('button', { name: /^(Sonraki|Next)$/ });
+    await expect(next).toBeEnabled();
+    await next.click();
+    await expect(page).toHaveURL(url => url.searchParams.get('page') === '2'
+      && url.searchParams.get('query') === 'fixture' && url.searchParams.get('sort') === 'popular');
+    await expect(sort).toHaveValue('popular');
+    expect(await page.locator(videoLinks).first().getAttribute('href')).not.toBe('/video/fixture-video-13');
+  });
+
   test('video card opens a detail page by slug', async ({ page }) => {
     await page.goto('/');
     const href = await page.locator(videoLinks).first().getAttribute('href');

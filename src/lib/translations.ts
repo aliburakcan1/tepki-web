@@ -34,6 +34,11 @@ export const translations = {
       searchInput: 'Video ara',
       placeholder: 'Başlık veya #etiket ile video arayın...',
       search: 'Ara',
+      sort: 'Sıralama',
+      relevance: 'Alaka',
+      newest: 'En yeni',
+      popular: 'Popüler',
+      candidateWindow: 'Sıralama en ilgili {limit} adaya kadar uygulanır; tüm arşivi kapsamaz.',
       keywordFallback: 'Anlamsal arama kullanılamıyor; anahtar kelime sonuçları gösteriliyor.',
     },
     errors: {
@@ -184,6 +189,11 @@ export const translations = {
       searchInput: 'Search videos',
       placeholder: 'Search for videos by title or #tag...',
       search: 'Search',
+      sort: 'Sort',
+      relevance: 'Relevance',
+      newest: 'Newest',
+      popular: 'Popular',
+      candidateWindow: 'Sorting applies to up to {limit} relevant candidates, not the entire archive.',
       keywordFallback: 'Semantic search is unavailable; showing keyword matches.',
     },
     errors: {

@@ -5,6 +5,7 @@
 
 import { getCookie } from './utils';
 import { videoLabels } from './video-labels';
+import type { SearchSort } from './search-sort';
 import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
 const USER_ID_COOKIE = 'tepki_user_id';
@@ -73,8 +74,8 @@ async function fetchFromAPI(action: string, data?: any, method: 'GET' | 'POST' =
 }
 
 
-export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<SearchVideoResult> => {
-  const response: VideoResponse | null = await fetchFromAPI('vs', { query, page, limit });
+export const searchVideos = async (query: string, page: number = 1, limit: number = 12, sort: SearchSort = 'relevance'): Promise<SearchVideoResult> => {
+  const response: VideoResponse | null = await fetchFromAPI('vs', { query, page, limit, sort });
   if (!response || !Array.isArray(response.videos) || typeof response.total !== 'number') {
     throw new Error('Video search failed');
   }
@@ -92,6 +93,7 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
     total_is_exact: response.total_is_exact,
     search_backend: response.search_backend,
     fallback_used: response.fallback_used === true,
+    candidate_limit: response.candidate_limit,
   };
 };
 

@@ -2,7 +2,7 @@
 
 import { Logo } from "@/components/logo";
 import { TagCloud } from "@/components/tag-cloud";
-import { SearchHandler } from "./search-handler";
+import { SearchHandler, SearchSortSelector } from "./search-handler";
 import { useLanguage } from "@/context/language-provider";
 import { Loader2 } from "lucide-react";
 import { ReactNode } from "react";
@@ -29,6 +29,7 @@ function HomeContentInner({ query, page, children }: { query: string; page: numb
                         {t.home.resultsFor} &quot;{query}&quot;
                     </h2>
                 )}
+                {query && <SearchSortSelector />}
                 {isPending ? (
                     <div className="space-y-8 animate-in fade-in duration-300">
                         <VideoGrid isLoading={true} videos={[]} />

@@ -8,6 +8,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
+import { parseSearchSort } from "@/lib/search-sort";
+import { Label } from "@/components/ui/label";
 
 export function SearchHandler() {
     const router = useRouter();
@@ -16,6 +18,7 @@ export function SearchHandler() {
     const { logClick } = useActivityLogger();
     const [query, setQuery] = useState(() => searchParams.get('query') || '');
     const { isPending, startTransition } = useNavigation();
+    const sort = parseSearchSort(searchParams.get('sort') ?? undefined);
 
     useEffect(() => {
         const paramsQuery = searchParams.get('query') || '';
@@ -32,7 +35,8 @@ export function SearchHandler() {
         // Navigate immediately without waiting for logging
         startTransition(() => {
             if (query) {
-                router.push(`/?query=${encodeURIComponent(query)}`);
+                const params = new URLSearchParams({ query, sort });
+                router.push(`/?${params.toString()}`);
             } else {
                 router.push('/');
             }
@@ -42,6 +46,7 @@ export function SearchHandler() {
         if (query) {
             logClick('search_submit', undefined, { 
                 query,
+                sort,
                 source: 'search_bar'
             });
         }
@@ -67,5 +72,33 @@ export function SearchHandler() {
                 <span className="sr-only">{t.search.search}</span>
             </Button>
         </form>
+    );
+}
+
+export function SearchSortSelector() {
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const { t } = useLanguage();
+    const { logClick } = useActivityLogger();
+    const { isPending, startTransition } = useNavigation();
+    const sort = parseSearchSort(searchParams.get('sort') ?? undefined);
+    return (
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+            <Label htmlFor="search-sort">{t.search.sort}</Label>
+            <select id="search-sort" value={sort} disabled={isPending}
+                className="rounded-md border bg-card px-3 py-2 text-sm"
+                onChange={event => {
+                    const next = parseSearchSort(event.target.value);
+                    const params = new URLSearchParams(searchParams.toString());
+                    params.set('sort', next);
+                    params.delete('page');
+                    startTransition(() => router.push(`/?${params.toString()}`));
+                    logClick('search_submit', undefined, { query: params.get('query'), sort: next, source: 'sort_selector' });
+                }}>
+                <option value="relevance">{t.search.relevance}</option>
+                <option value="newest">{t.search.newest}</option>
+                <option value="popular">{t.search.popular}</option>
+            </select>
+        </div>
     );
 }
