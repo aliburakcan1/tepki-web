@@ -304,10 +304,12 @@ export const getDownloadLink = async (tweetId: string): Promise<string | null> =
 }
 
 export const logClick = async (payload: ClickEventPayload): Promise<{ success: boolean }> => {
+  const clientUserAgent = (await requestHeaders()).get('user-agent')?.slice(0, 512);
   // Fire and forget - don't await the response to avoid blocking page rendering
   // The fetch will complete in the background
   fetchFromBackend('/log/click', {
     method: 'POST',
+    headers: clientUserAgent ? { 'X-Client-User-Agent': clientUserAgent } : undefined,
     body: JSON.stringify(payload),
   }).catch(() => {
     // Silently fail
