@@ -14,6 +14,7 @@ export default defineConfig({
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    serviceWorkers: process.env.E2E_OFFLINE === '1' ? 'block' : 'allow',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
@@ -24,5 +25,5 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: 'npm run start', url: baseURL, reuseExistingServer: true, timeout: 120_000 },
+    : { command: 'npm run start', url: baseURL, reuseExistingServer: !process.env.CI, timeout: 120_000 },
 });

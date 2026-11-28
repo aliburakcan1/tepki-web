@@ -201,6 +201,15 @@ In controlled catalog mode, public-page tests intercept Firebase authentication
 failures and block Firestore and external tweet embeds. Annotation tests use
 synthetic Firebase tokens and intercepted API responses, not real accounts.
 
+## Continuous integration
+
+Pull requests and pushes to `main` run typecheck, lint, Node tests, a production
+build, and Chromium tests. CI uses placeholder Firebase settings, the local
+catalog fixture, offline font responses, and a browser guard that blocks external
+requests; no application credentials are needed. Lint permits at most the
+current 83 warnings and fails on errors. A green CI run is required before merge,
+even where branch protection is unavailable.
+
 # Random discovery
 
 Random uses 70% selection from annotations approved/updated in the last 30 days

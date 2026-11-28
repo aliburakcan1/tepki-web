@@ -15,8 +15,8 @@ export default function TrendingAdminPage() {
     const { t } = useLanguage();
     const [current, setCurrent] = useState<TrendingList | null>(null);
     const [tweetIds, setTweetIds] = useState("");
-    const [startsAt, setStartsAt] = useState(localDateTime(new Date()));
-    const [endsAt, setEndsAt] = useState(localDateTime(new Date(Date.now() + 3 * 86400000)));
+    const [startsAt, setStartsAt] = useState(() => localDateTime(new Date()));
+    const [endsAt, setEndsAt] = useState(() => localDateTime(new Date(Date.now() + 3 * 86400000)));
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [saved, setSaved] = useState("");

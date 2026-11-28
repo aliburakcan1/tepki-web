@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures/offline';
 
 test.skip(process.env.E2E_CONTROLLED_ANNOTATIONS !== '1', 'Uses synthetic Firebase and annotation API responses only');
 
@@ -20,9 +20,10 @@ async function prepare(page: Page) {
     id: string; canonical_name: string; aliases: string[]; revision: number; updated_at: string;
   }> = [];
   const now = Math.floor(Date.now() / 1000);
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? 'tepki-social';
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const token = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
-    iss: 'https://securetoken.google.com/tepki-social', aud: 'tepki-social',
+    iss: `https://securetoken.google.com/${projectId}`, aud: projectId,
     sub: 'controlled-annotation-admin', user_id: 'controlled-annotation-admin',
     iat: now, exp: now + 3600, auth_time: now, admin: true,
     email: 'annotation-test@example.test',
