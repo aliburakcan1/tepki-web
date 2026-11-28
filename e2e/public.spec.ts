@@ -194,7 +194,7 @@ test.describe('public pages', () => {
         fail = false;
         return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Controlled failure' });
       }
-      return route.continue();
+      return route.fallback();
     });
     await page.goto('/random');
     const failure = page.locator('section').getByRole('alert');
@@ -202,6 +202,9 @@ test.describe('public pages', () => {
     await page.getByRole('button', { name: /Başka Bir Tane Getir|Get Another One/i }).click();
     await expect(page.locator(videoLinks).first()).toBeVisible();
     await expect(failure).toHaveCount(0);
+    if (process.env.E2E_OFFLINE === '1') {
+      await expect(page.goto('https://network-blocked.invalid/random')).rejects.toThrow(/ERR_BLOCKED_BY_CLIENT/);
+    }
   });
 
   test('merged home preserves the trending section and curated order', async ({ page }) => {
