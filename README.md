@@ -207,7 +207,7 @@ Pull requests and pushes to `main` run typecheck, lint, Node tests, a production
 build, and Chromium tests. CI uses placeholder Firebase settings, the local
 catalog fixture, offline font responses, and a browser guard that blocks external
 requests; no application credentials are needed. Lint permits at most the
-current 83 warnings and fails on errors. A green CI run is required before merge,
+current 60 warnings and fails on errors. A green CI run is required before merge,
 even where branch protection is unavailable.
 
 # Random discovery
@@ -256,3 +256,8 @@ The click-log proxy forwards the incoming browser `User-Agent` to the service
 as `X-Client-User-Agent` (up to 512 characters). The service logs it with a
 best-effort `is_bot` classification and adds `is_bot` to the New Relic
 transaction. This is an analytics hint, not a security or access-control signal.
+
+The web UI calls the service through server components and actions. Its public
+API routes are limited to downloads, click logging, and authenticated annotation
+requests; each page view sends a `page_view` click event without a separate
+activity action. The former public catalog proxy routes are no longer available.

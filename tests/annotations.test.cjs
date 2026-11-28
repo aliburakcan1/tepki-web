@@ -118,7 +118,61 @@ function load(relative, overrides = {}) {
   return instance.exports;
 }
 
-test("public browser and server searches forward sorting and candidate scope", async () => {
+test("page views send a click event without the no-op activity action", () => {
+  const previousWindow = global.window;
+  const previousDocument = global.document;
+  const previousIdleCallback = global.requestIdleCallback;
+  let effect;
+  const clicks = [];
+  const activities = [];
+  const cookies = [];
+  global.window = {
+    location: { search: "?q=fixture&utm_source=test" },
+    requestIdleCallback: callback => { callback(); return 1; },
+    cancelIdleCallback() {},
+  };
+  global.document = { readyState: "complete", referrer: "https://example.test/" };
+  global.requestIdleCallback = global.window.requestIdleCallback;
+  try {
+    const { ActivityTracker } = load(path.join("src", "components", "activity-tracker.tsx"), {
+      react: { useEffect: callback => { effect = callback; }, useRef: current => ({ current }) },
+      "next/navigation": { usePathname: () => "/search", useSearchParams: () => new URLSearchParams("q=fixture") },
+      "@/lib/utils": {
+        getCookie: () => "session-1",
+        setCookie: (...args) => { cookies.push(args); },
+      },
+      "@/app/actions": {
+        logClickAction: event => { clicks.push(event); },
+        logUserActivityAction: event => { activities.push(event); },
+      },
+      "@/context/auth-provider": { useAuth: () => ({ user: null, loading: false }) },
+      "@/lib/traffic-attribution": {
+        claimFirstPageViewAttribution: () => true,
+        getTrafficAttribution: () => ({ utm_source: "test" }),
+      },
+    });
+    ActivityTracker();
+    effect();
+    assert.deepEqual(activities, []);
+    assert.deepEqual(cookies, [["tepki_user_id", "session-1", 30]]);
+    assert.equal(clicks.length, 1);
+    const { timestamp, ...click } = clicks[0];
+    assert.ok(Date.parse(timestamp));
+    assert.deepEqual(click, {
+      event_type: "page_view", session_id: "session-1", page: "/search",
+      query: "fixture", metadata: { utm_source: "test" },
+    });
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+    if (previousIdleCallback === undefined) delete global.requestIdleCallback;
+    else global.requestIdleCallback = previousIdleCallback;
+  }
+});
+
+test("public server searches forward sorting and candidate scope", async () => {
   const previousFetch = global.fetch;
   const bodies = [];
   global.fetch = async (_url, options) => {
@@ -130,20 +184,14 @@ test("public browser and server searches forward sorting and candidate scope", a
   };
   const shared = { "./video-labels": { videoLabels: () => [] } };
   try {
-    const browser = load(path.join("src", "lib", "api.ts"), {
-      ...shared, "./utils": { getCookie: () => undefined },
-    });
     const server = load(path.join("src", "lib", "api-server.ts"), {
       ...shared,
       "next/headers": { cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() },
       "./backend-headers": { backendHeaders: () => new Headers() },
     });
-    for (const client of [browser, server]) {
-      const result = await client.searchVideos("A name", 2, 12, "popular");
-      assert.equal(result.candidate_limit, 77);
-    }
-    assert.deepEqual(bodies[0].d, { query: "A name", page: 2, limit: 12, sort: "popular" });
-    assert.deepEqual(bodies[1], { query: "A name", page: 2, limit: 12, sort: "popular" });
+    const result = await server.searchVideos("A name", 2, 12, "popular");
+    assert.equal(result.candidate_limit, 77);
+    assert.deepEqual(bodies[0], { query: "A name", page: 2, limit: 12, sort: "popular" });
   } finally { global.fetch = previousFetch; }
 });
 
@@ -646,12 +694,11 @@ test("published labels display both legacy scalar and array annotations", () => 
   assert.deepEqual(videoLabels(undefined), []);
 });
 
-test("latest-video clients use has_more without total and reject failed or malformed responses", async () => {
+test("latest-video server client uses has_more and rejects failed or malformed responses", async () => {
   const previousFetch = global.fetch;
   const videoLabels = load(path.join("src", "lib", "video-labels.ts"));
   const backendHeaders = load(path.join("src", "lib", "backend-headers.ts"));
   const overrides = {
-    "./utils": { getCookie: () => undefined },
     "./video-labels": videoLabels,
     "./backend-headers": backendHeaders,
     "next/headers": {
@@ -661,31 +708,26 @@ test("latest-video clients use has_more without total and reject failed or malfo
     react: { cache: fn => fn },
   };
   try {
-    for (const filename of ["api.ts", "api-server.ts"]) {
-      const { getLastAddedVideos } = load(path.join("src", "lib", filename), overrides);
-      for (const hasMore of [true, false]) {
-        global.fetch = async (url, options) => {
-          const body = JSON.parse(options.body);
-          assert.deepEqual(body.d ?? body, { page: 2, limit: 12 });
-          if (filename === "api-server.ts") {
-            assert.equal(new Headers(options.headers).get("x-forwarded-for"), "203.0.113.7");
-          }
-          return Response.json({
-            videos: [{ tweet_id: "18446744073709551615", title: "Test", url: "https://x.com" }],
-            has_more: hasMore,
-          });
-        };
-        const result = await getLastAddedVideos(2, 12);
-        assert.equal(result.hasMore, hasMore);
-        assert.equal(result.videos[0].tweet_id, "18446744073709551615");
-      }
-      for (const payload of [{ videos: [], total: 25 }, { videos: [], has_more: "true" }, { has_more: false }]) {
-        global.fetch = async () => Response.json(payload);
-        await assert.rejects(getLastAddedVideos(), /Latest videos request failed/);
-      }
-      global.fetch = async () => Response.json({ detail: "Offline" }, { status: 503 });
+    const { getLastAddedVideos } = load(path.join("src", "lib", "api-server.ts"), overrides);
+    for (const hasMore of [true, false]) {
+      global.fetch = async (_url, options) => {
+        assert.deepEqual(JSON.parse(options.body), { page: 2, limit: 12 });
+        assert.equal(new Headers(options.headers).get("x-forwarded-for"), "203.0.113.7");
+        return Response.json({
+          videos: [{ tweet_id: "18446744073709551615", title: "Test", url: "https://x.com" }],
+          has_more: hasMore,
+        });
+      };
+      const result = await getLastAddedVideos(2, 12);
+      assert.equal(result.hasMore, hasMore);
+      assert.equal(result.videos[0].tweet_id, "18446744073709551615");
+    }
+    for (const payload of [{ videos: [], total: 25 }, { videos: [], has_more: "true" }, { has_more: false }]) {
+      global.fetch = async () => Response.json(payload);
       await assert.rejects(getLastAddedVideos(), /Latest videos request failed/);
     }
+    global.fetch = async () => Response.json({ detail: "Offline" }, { status: 503 });
+    await assert.rejects(getLastAddedVideos(), /Latest videos request failed/);
   } finally { global.fetch = previousFetch; }
 });
 
@@ -745,34 +787,46 @@ test("random videos stay uncached without conflicting revalidation", async () =>
   } finally { global.fetch = previousFetch; }
 });
 
-test("public proxies preserve visitor forwarding and pagination metadata", async () => {
+test("download proxy preserves visitor forwarding through the server client", async () => {
   const { NextRequest } = require("next/server");
   const forwarding = load(path.join("src", "lib", "backend-headers.ts"));
   const previousFetch = global.fetch;
+  const previousApiBase = process.env.API_BASE_URL;
   const calls = [];
+  process.env.API_BASE_URL = "https://service.example";
   global.fetch = async (url, options) => {
     calls.push({ url, options });
-    return Response.json({ videos: [], has_more: true });
+    if (url === "https://service.example/api/get_download_link") {
+      return Response.json({ download_link: "https://cdn.example/video.mp4" });
+    }
+    if (url === "https://cdn.example/video.mp4") {
+      return new Response("synthetic video", { headers: { "Content-Type": "video/mp4" } });
+    }
+    throw new Error(`Unexpected request: ${url}`);
   };
   try {
-    for (const folder of ["_", "", "new_videos", "videos", "video_details", "download_link", "popular_videos", "similar_videos", "suggestions", "random_video"]) {
-      const route = load(path.join("src", "app", "api", folder, "route.ts"), {
-        "@/lib/backend-headers": forwarding,
-      });
-      const method = folder === "random_video" ? "GET" : "POST";
-      const response = await route[method](new NextRequest(`http://localhost/api/${folder}`, {
-        method,
-        headers: { "X-Forwarded-For": "198.51.100.1, 203.0.113.7", "X-Session-Id": "analytics-only" },
-        ...(method === "POST" ? { body: JSON.stringify({ a: "nv", d: { page: 2, limit: 12 } }) } : {}),
-      }));
-      assert.equal(response.status, 200);
-      assert.equal((await response.json()).has_more, true);
-      const call = calls.at(-1);
-      assert.equal(call.options.headers["X-Forwarded-For"], "198.51.100.1, 203.0.113.7");
-      assert.equal(call.options.headers["X-Session-Id"], "analytics-only");
-      if (["", "_", "new_videos"].includes(folder)) assert.ok(call.url.endsWith("/api/new_videos"));
-    }
+    const server = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": { videoLabels: () => [] },
+      "./backend-headers": forwarding,
+      "next/headers": {
+        cookies: async () => ({ get: () => ({ value: "analytics-only" }) }),
+        headers: async () => new Headers({ "X-Forwarded-For": "198.51.100.1, 203.0.113.7" }),
+      },
+    });
+    const { GET } = load(path.join("src", "app", "api", "download", "route.ts"), {
+      "@/lib/api-server": server,
+    });
+    const response = await GET(new NextRequest("http://localhost/api/download?id=123&title=Fixture"));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "synthetic video");
+    const headers = new Headers(calls[0].options.headers);
+    assert.equal(headers.get("X-Forwarded-For"), "198.51.100.1, 203.0.113.7");
+    assert.equal(headers.get("X-Session-Id"), "analytics-only");
     assert.deepEqual(forwarding.backendHeaders(new Headers()), { "Content-Type": "application/json" });
     assert.equal(forwarding.backendHeaders(new Headers({ "X-Real-IP": "made-up" }))["X-Forwarded-For"], undefined);
-  } finally { global.fetch = previousFetch; }
+  } finally {
+    global.fetch = previousFetch;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL;
+    else process.env.API_BASE_URL = previousApiBase;
+  }
 });

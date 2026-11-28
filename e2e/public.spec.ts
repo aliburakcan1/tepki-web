@@ -25,6 +25,26 @@ test.describe('public pages', () => {
     await expect(page.goto('https://network-blocked.invalid/')).rejects.toThrow(/ERR_BLOCKED_BY_CLIENT/);
   });
 
+  test('removed legacy API routes return 404', async ({ request }) => {
+    const routes = [
+      '/api', '/api/_', '/api/videos', '/api/popular_videos', '/api/new_videos',
+      '/api/similar_videos', '/api/suggestions', '/api/video_details', '/api/download_link',
+    ];
+    for (const route of routes) {
+      expect((await request.post(route)).status(), route).toBe(404);
+    }
+    expect((await request.get('/api/random_video')).status()).toBe(404);
+  });
+
+  test('click logging remains available', async ({ request }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const response = await request.post('/api/log/click', {
+      data: { event_type: 'page_view', session_id: 'fixture-session', page: '/' },
+    });
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, status: 'logged' });
+  });
+
   test('home page exposes its primary heading, labeled search, and language', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /Tepki/ })).toBeVisible();
@@ -271,6 +291,31 @@ test.describe('public pages', () => {
     const response = await page.goto(href!);
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('button', { name: /favorite|favori/i }).first()).toBeVisible();
+  });
+
+  test('video download and click logging still work', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const events: Array<{ event_type?: string; tweet_id?: string }> = [];
+    await page.context().addCookies([{
+      name: 'tepki_user_id', value: '00000000-0000-4000-8000-000000000005',
+      url: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
+    }]);
+    await page.route('**/api/log/click', route => {
+      events.push(route.request().postDataJSON());
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.goto('/video/fixture-video-25');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /İndir|Download video/ }).first().click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('Fixture video 25.mp4');
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks).toString()).toBe('synthetic video data');
+    await expect.poll(() => events.some(event => event.event_type === 'download_click'
+      && event.tweet_id === '1900000000000000025')).toBe(true);
   });
 
   test('video detail links only a valid source account', async ({ page }) => {

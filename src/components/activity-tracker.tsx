@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getCookie, setCookie } from '@/lib/utils';
-import { logUserActivityAction, logClickAction } from '@/app/actions';
+import { logClickAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-provider';
 import { claimFirstPageViewAttribution, getTrafficAttribution } from '@/lib/traffic-attribution';
 
@@ -53,19 +53,8 @@ export function ActivityTracker() {
 
     lastAuthenticatedUserRef.current = currentUserId;
 
-    // Log activity after the page has fully loaded and browser is idle
+    // Log the page view after the page has fully loaded and browser is idle
     const scheduleLogging = () => {
-      const activity = {
-        userId: user?.uid || sessionId,
-        isLoggedIn: !!user,
-        path: pathname,
-        query: searchParams.toString(),
-        timestamp: new Date().toISOString(),
-      };
-
-      logUserActivityAction(activity);
-      
-      // Also log as a page view click event
       let metadata: Record<string, string> | undefined;
       if (!attributionCapturedRef.current) {
         attributionCapturedRef.current = true;

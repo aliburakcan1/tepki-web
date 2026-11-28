@@ -290,11 +290,6 @@ export const getTags = async (): Promise<Tag[]> => {
   return Object.entries(tagCounts).map(([name, { count, category }]) => ({ name, count, category }));
 };
 
-export const logUserActivity = async (activity: any) => {
-  // Mock implementation
-  return Promise.resolve({ success: true });
-};
-
 export const getDownloadLink = async (tweetId: string): Promise<string | null> => {
   const response = await fetchFromBackend('/api/get_download_link', {
     method: 'POST',

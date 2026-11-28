@@ -27,6 +27,10 @@ http.createServer(async (request, response) => {
     response.end(JSON.stringify(data));
   };
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
+  if (request.method === "GET" && url.pathname === "/fixture-video.mp4") {
+    response.writeHead(200, { "Content-Type": "video/mp4" });
+    return response.end("synthetic video data");
+  }
   if (request.url === "/api/stats/public") {
     const delay = Number(process.env.E2E_STATS_DELAY_MS || 0);
     if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
@@ -50,7 +54,7 @@ http.createServer(async (request, response) => {
   }
   const postEndpoints = new Set([
     "/api/new_videos", "/api/videos", "/api/get_popular_videos",
-    "/api/get_video_by_slug", "/api/get_video_details", "/api/similar_videos",
+    "/api/get_video_by_slug", "/api/get_video_details", "/api/get_download_link", "/api/similar_videos",
   ]);
   if (request.method !== "POST" || !postEndpoints.has(url.pathname)) {
     return send(404, { detail: "No fixture for this endpoint" });
@@ -66,6 +70,11 @@ http.createServer(async (request, response) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.max(1, Math.min(Number(query.limit) || 12, 1000));
   const skip = (page - 1) * limit;
+  if (url.pathname === "/api/get_download_link") {
+    if (!videos.some(video => video.tweet_id === query.tweet_id)) return send(404, { detail: "Video not found" });
+    const port = Number(process.env.E2E_CATALOG_PORT || 8127);
+    return send(200, { download_link: `http://127.0.0.1:${port}/fixture-video.mp4` });
+  }
   if (url.pathname === "/api/get_video_by_slug" || url.pathname === "/api/get_video_details") {
     const video = videos.find(item => url.pathname === "/api/get_video_by_slug"
       ? item.title.toLowerCase().replaceAll(" ", "-") === query.slug
