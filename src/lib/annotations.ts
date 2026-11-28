@@ -1,19 +1,24 @@
 import { z } from "zod";
 import { auth } from "@/lib/firebase";
 
+const legacyList = z.union([z.array(z.string()), z.string()]).transform(value =>
+  (Array.isArray(value) ? value : [value]).filter(item => item.trim() && item.trim() !== "-"),
+);
+
 export const annotationFieldsSchema = z.object({
   title: z.string(),
   content: z.string(),
   people: z.array(z.string()),
   tags: z.array(z.string()),
-  program: z.string(),
-  music: z.string(),
-  animal: z.string(),
-  sport: z.string(),
+  program: legacyList,
+  music: legacyList,
+  animal: legacyList,
+  sport: legacyList,
+  art: z.array(z.string()).default([]),
 });
 
 export type AnnotationFields = z.infer<typeof annotationFieldsSchema>;
-export type VocabularyField = "people" | "tags" | "program" | "music" | "animal" | "sport";
+export type VocabularyField = "people" | "tags" | "program" | "music" | "animal" | "sport" | "art";
 export const contributionSchema = z.object({
   id: z.string(),
   tweet_id: z.string(),
@@ -56,7 +61,7 @@ const vocabularyValues = z.array(z.string());
 export const suggestionsSchema = z.object({
   values: z.object({
     people: vocabularyValues, tags: vocabularyValues, program: vocabularyValues,
-    music: vocabularyValues, animal: vocabularyValues, sport: vocabularyValues,
+    music: vocabularyValues, animal: vocabularyValues, sport: vocabularyValues, art: vocabularyValues.default([]),
   }),
   available: z.boolean(),
   sources: z.number().int().nonnegative(),
@@ -64,7 +69,7 @@ export const suggestionsSchema = z.object({
 export type AnnotationSuggestions = z.infer<typeof suggestionsSchema>;
 
 export const emptyAnnotation: AnnotationFields = {
-  title: "", content: "", people: [], tags: [], program: "", music: "", animal: "", sport: "",
+  title: "", content: "", people: [], tags: [], program: [], music: [], animal: [], sport: [], art: [],
 };
 
 export class AnnotationRequestError extends Error {
@@ -82,7 +87,9 @@ async function request<T>(
   const token = await user.getIdToken();
   const response = await fetch(`/api/annotations/${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Annotation-Schema-Version": "2",
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
     signal,

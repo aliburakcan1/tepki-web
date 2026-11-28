@@ -16,6 +16,12 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if (!authorization?.startsWith("Bearer ")) {
     return NextResponse.json({ detail: "Authentication required." }, { status: 401 });
   }
+  const schemaVersion = request.headers.get("X-Annotation-Schema-Version");
+  if (target !== "me" && schemaVersion !== "2") {
+    return NextResponse.json({
+      detail: "The annotation editor has been updated. Refresh the page before editing or publishing.",
+    }, { status: 409 });
+  }
   const base = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
   if (!base) {
     console.error("Annotation proxy: API_BASE_URL is not configured");
@@ -26,9 +32,29 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     if (body && new TextEncoder().encode(body).length > 64_000) {
       return NextResponse.json({ detail: "Request is too large." }, { status: 413 });
     }
+    const headers = {
+      Authorization: authorization, "Content-Type": "application/json", "X-Annotation-Schema-Version": "2",
+    };
+    if (request.method !== "GET") {
+      const capability = await fetch(`${base.replace(/\/$/, "")}/api/annotations/me`, {
+        headers, cache: "no-store", signal: AbortSignal.timeout(30_000),
+      });
+      const capabilityData: unknown = await capability.json();
+      if (!capability.ok) {
+        console.error("Annotation schema check failed", { status: capability.status });
+        return NextResponse.json(capabilityData, { status: capability.status });
+      }
+      if (!capabilityData || typeof capabilityData !== "object"
+        || !("schema_version" in capabilityData) || capabilityData.schema_version !== 2) {
+        console.error("Annotation backend does not support schema version 2");
+        return NextResponse.json({
+          detail: "The annotation service is being updated. Please retry after the update is complete.",
+        }, { status: 409 });
+      }
+    }
     const response = await fetch(`${base.replace(/\/$/, "")}/api/annotations/${target}${request.nextUrl.search}`, {
       method: request.method,
-      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      headers,
       body,
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
