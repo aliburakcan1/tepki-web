@@ -123,13 +123,25 @@ export const getPopularVideos = async (days: number = 7, limit: number = 12, per
   return response.videos.map(transformVideo);
 };
 
-export const getRandomVideo = async (): Promise<Video | null> => {
-  const response = await fetchFromBackend('/api/get_random_reaction', {
+export const getRandomVideo = async (excludeIds: readonly string[] = []): Promise<Video | null> => {
+  if (excludeIds.length > 50 || excludeIds.some(id => !/^[0-9]{1,20}$/.test(id))) {
+    throw new Error('Invalid random video exclusions');
+  }
+  const params = new URLSearchParams();
+  excludeIds.forEach(id => params.append('exclude_ids', id));
+  const endpoint = `/api/get_random_reaction${params.size ? `?${params}` : ''}`;
+  const result = await requestBackend(endpoint, {
     method: 'GET',
     cache: 'no-store' // Always fetch fresh for random
   });
-  if (!response) return null;
-  return transformVideo(response);
+  if (!result.ok) {
+    if (result.status === 404) return null;
+    throw new Error('Random video request failed');
+  }
+  if (!result.data || typeof result.data.tweet_id !== 'string' || !/^[0-9]{1,20}$/.test(result.data.tweet_id)) {
+    throw new Error('Invalid random video response');
+  }
+  return transformVideo(result.data);
 };
 
 export const getLastAddedVideos = async (page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {

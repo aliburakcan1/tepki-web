@@ -200,3 +200,28 @@ npm run test:e2e -- public.spec.ts latest-pagination.spec.ts annotation-workspac
 In controlled catalog mode, public-page tests intercept Firebase authentication
 failures and block Firestore and external tweet embeds. Annotation tests use
 synthetic Firebase tokens and intercepted API responses, not real accounts.
+
+# Random discovery
+
+Random uses 70% selection from annotations approved/updated in the last 30 days
+and 30% from the whole archive; X views and likes do not affect selection.
+The archive branch can also select recent annotations, so 70% is a branch
+probability, not a quota. Dates prefer the published annotation's `updated_at`
+(set on approval), then `created_at`, then its legacy ObjectId timestamp.
+Approving an edit makes an older video recent again; drafts and rejections do not.
+Service settings `RANDOM_RECENT_PROBABILITY` and `RANDOM_RECENT_DAYS` tune the defaults.
+
+The Random page sends at most 50 oldest-first `exclude_ids` query parameters.
+Only the last 50 unique shown IDs are stored in this tab's `sessionStorage`;
+no new cookies, analytics provider, or cross-tab history are added. If storage
+is unavailable, the page logs a warning and retains in-memory history.
+Empty recent pools fall back to the archive. If exclusions exhaust the active
+archive, only the oldest still-eligible seen ID is released. Failed requests
+show a retryable error instead of claiming that the archive is empty.
+
+Both branches first probe 64 candidates with `$sample` first to allow the random
+cursor; active annotations and tweets are checked before returning a video.
+If that probe misses recent videos, an indexed date-range sample is used.
+Rejected batches trigger an exact eligibility sample, not a false 404.
+Each aggregation has a 5-second server limit.
+Roll out the service first (including its date indexes), then the web.

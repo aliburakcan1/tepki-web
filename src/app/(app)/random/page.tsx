@@ -6,8 +6,10 @@ import { getRandomVideoAction } from "@/app/actions";
 import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useTransition, useRef, useCallback } from "react";
 import type { Video } from "@/lib/types";
+
+const HISTORY_KEY = 'tepki_random_seen';
 
 export default function RandomPage() {
     const { t } = useLanguage();
@@ -15,19 +17,48 @@ export default function RandomPage() {
     const [video, setVideo] = useState<Video | null>(null);
     const [isPending, startTransition] = useTransition();
     const [isInitialLoad, setIsInitialLoad] = useState(true);
+    const [requestFailed, setRequestFailed] = useState(false);
+    const seenIds = useRef<string[]>([]);
+    const initialized = useRef(false);
 
-    const fetchRandomVideo = () => {
+    const fetchRandomVideo = useCallback(() => {
         startTransition(async () => {
-            const newVideo = await getRandomVideoAction();
-            setVideo(newVideo);
-            setIsInitialLoad(false);
+            setRequestFailed(false);
+            try {
+                const newVideo = await getRandomVideoAction(seenIds.current);
+                if (newVideo) {
+                    seenIds.current = [...seenIds.current.filter(id => id !== newVideo.id), newVideo.id].slice(-50);
+                    try {
+                        sessionStorage.setItem(HISTORY_KEY, JSON.stringify(seenIds.current));
+                    } catch (error) {
+                        console.warn('Random history could not be saved; keeping in-memory history', error);
+                    }
+                }
+                setVideo(newVideo);
+            } catch (error) {
+                console.error('Random video request failed', error);
+                setRequestFailed(true);
+            } finally {
+                setIsInitialLoad(false);
+            }
         });
-    };
+    }, []);
 
     // Fetch initial video on mount
     useEffect(() => {
+        if (initialized.current) return;
+        initialized.current = true;
+        try {
+            const stored: unknown = JSON.parse(sessionStorage.getItem(HISTORY_KEY) || '[]');
+            if (!Array.isArray(stored) || stored.some(id => typeof id !== 'string' || !/^[0-9]{1,20}$/.test(id))) {
+                throw new Error('Invalid random history');
+            }
+            seenIds.current = stored.slice(-50);
+        } catch (error) {
+            console.warn('Random history could not be restored; starting in-memory history', error);
+        }
         fetchRandomVideo();
-    }, []);
+    }, [fetchRandomVideo]);
 
     const handleGetAnotherClick = () => {
         logClick('navigation_click', undefined, {
@@ -45,9 +76,9 @@ export default function RandomPage() {
                 <Button 
                     onClick={handleGetAnotherClick} 
                     className="mt-4"
-                    disabled={isPending}
+                    disabled={isPending || isInitialLoad}
                 >
-                    {isPending ? t.random.loading || 'Loading...' : t.random.getAnotherOne}
+                    {isPending || isInitialLoad ? t.random.loading || 'Loading...' : t.random.getAnotherOne}
                 </Button>
             </section>
             
@@ -55,6 +86,8 @@ export default function RandomPage() {
                 <div className="max-w-2xl mx-auto">
                     {(isPending || isInitialLoad) ? (
                         <VideoSkeleton />
+                    ) : requestFailed ? (
+                        <p role="alert" className="text-center text-destructive">{t.random.couldNotLoad}</p>
                     ) : video ? (
                         <div className="animate-in fade-in-0 slide-in-from-bottom-4" style={{ animationDuration: '400ms' }}>
                             <VideoCard video={video} />

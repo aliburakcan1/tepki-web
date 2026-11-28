@@ -35,6 +35,6 @@ export async function logClickAction(payload: ClickEventPayload) {
   return await logClick(payload);
 }
 
-export async function getRandomVideoAction() {
-  return await getRandomVideo();
+export async function getRandomVideoAction(excludeIds: string[] = []) {
+  return await getRandomVideo(excludeIds);
 }
