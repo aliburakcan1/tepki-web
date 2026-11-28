@@ -32,7 +32,10 @@ export function PeopleAliasesPage() {
   useEffect(() => {
     const controller = new AbortController();
     annotationApi.aliases(page, query, controller.signal).then(data => {
-      if (!controller.signal.aborted) setLoaded({ key, ...data });
+      if (!controller.signal.aborted) {
+        setLoaded({ key, ...data });
+        setFailure(null);
+      }
     }).catch((err: unknown) => {
       if (!controller.signal.aborted) setFailure({ key, message: err instanceof Error ? err.message : a.failed });
     });

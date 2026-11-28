@@ -283,6 +283,19 @@ test('name lookup administration creates, edits, preserves conflicted input and 
   await expect(page.getByText(/İsim eşleştirmesi bulunamadı|No name mappings found/)).toBeVisible();
 });
 
+test('name lookup reload clears an earlier error when the language changes', async ({ page }) => {
+  await prepare(page);
+  await page.route(/\/api\/annotations\/aliases(?:\?|$)/, route =>
+    route.fulfill({ status: 503, json: { detail: 'Alias lookup temporarily unavailable' } }), { times: 1 });
+  await login(page, '/admin/aliases');
+  const error = page.getByRole('alert').filter({ hasText: 'Alias lookup temporarily unavailable' });
+  await expect(error).toBeVisible();
+  await page.getByRole('button', { name: /^(Dil|Language):/ }).click();
+  await page.getByRole('menuitem', { name: /English/ }).click();
+  await expect(page.getByText('No name mappings found.', { exact: true })).toBeVisible();
+  await expect(error).toHaveCount(0);
+});
+
 test('catalog retains URL pagination and search, and embeds only the selected tweet', async ({ page }) => {
   await prepare(page);
   await login(page, '/admin/annotations/catalog');
