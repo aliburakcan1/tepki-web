@@ -7,6 +7,7 @@ import { logUserActivityAction, logClickAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-provider';
 
 const USER_ID_COOKIE = 'tepki_user_id';
+const ANONYMOUS_USER_ID_COOKIE_DAYS = 30;
 
 export function ActivityTracker() {
   const pathname = usePathname();
@@ -32,13 +33,15 @@ export function ActivityTracker() {
       }
     } else {
       const shouldRotate = !sessionId || (previousUserId !== null && sessionId === previousUserId);
-      if (shouldRotate) {
-        try {
+      try {
+        if (shouldRotate) {
           sessionId = crypto.randomUUID();
-          setCookie(USER_ID_COOKIE, sessionId);
-        } catch (error) {
-          return;
         }
+        if (sessionId) {
+          setCookie(USER_ID_COOKIE, sessionId, ANONYMOUS_USER_ID_COOKIE_DAYS);
+        }
+      } catch (error) {
+        return;
       }
     }
 

@@ -225,3 +225,11 @@ If that probe misses recent videos, an indexed date-range sample is used.
 Rejected batches trigger an exact eligibility sample, not a false 404.
 Each aggregation has a 5-second server limit.
 Roll out the service first (including its date indexes), then the web.
+
+# Anonymous visitor identity
+
+The existing `tepki_user_id` cookie keeps anonymous visitor correlation for a
+rolling 30 days, refreshed on each page visit. Authenticated users retain the
+existing 365-day UID cookie. No separate visit ID or additional analytics
+fields are created; current activity events use this ID for correlation and
+the service's existing rate-limit key.

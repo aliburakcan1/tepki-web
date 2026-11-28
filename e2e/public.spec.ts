@@ -32,6 +32,49 @@ test.describe('public pages', () => {
     await expect(page.getByText('Discover a universe of content 🪐', { exact: false })).not.toContainText('🪐.');
   });
 
+  test('anonymous visitor ID persists for 30 days across reloads', async ({ page, context }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const cookieByName = async () => (await context.cookies()).find(cookie => cookie.name === 'tepki_user_id');
+
+    await page.goto('/');
+    await page.waitForFunction(() => document.cookie.split(';').some(value => value.trim().startsWith('tepki_user_id=')));
+    const first = await cookieByName();
+    expect(first).toBeDefined();
+    expect(first!.expires).toBeGreaterThan(Date.now() / 1000 + 29 * 24 * 60 * 60);
+    expect(first!.expires).toBeLessThan(Date.now() / 1000 + 31 * 24 * 60 * 60);
+
+    await page.reload();
+    await page.waitForFunction(
+      id => document.cookie.split(';').some(value => value.trim() === `tepki_user_id=${id}`),
+      first!.value,
+    );
+    const returned = await cookieByName();
+    expect(returned!.value).toBe(first!.value);
+  });
+
+  test('anonymous visitor cookie expiry rolls forward after a five-day return', async ({ page, context }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    test.skip(test.info().project.name !== 'chromium', 'Clock fast-forward is validated in Chromium');
+    const cookieByName = async () => (await context.cookies()).find(cookie => cookie.name === 'tepki_user_id');
+
+    await page.clock.install();
+    await page.goto('/');
+    await page.waitForFunction(() => document.cookie.split(';').some(value => value.trim().startsWith('tepki_user_id=')));
+    const first = await cookieByName();
+    expect(first).toBeDefined();
+    await page.clock.fastForward(5 * 24 * 60 * 60 * 1000);
+    await page.reload();
+    await page.waitForFunction(
+      id => document.cookie.split(';').some(value => value.trim() === `tepki_user_id=${id}`),
+      first!.value,
+    );
+    await expect.poll(async () => (await cookieByName())?.expires ?? 0).toBeGreaterThan(
+      first!.expires + 4 * 24 * 60 * 60,
+    );
+    const returned = await cookieByName();
+    expect(returned!.value).toBe(first!.value);
+  });
+
   test('home navigation stays inside the viewport and tag text is compact', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     for (const width of [320, 1440]) {
