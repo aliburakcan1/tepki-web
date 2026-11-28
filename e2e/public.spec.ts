@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { blockExternalRequests, expect, test, type Page } from './fixtures/offline';
 
 const videoLinks = 'a[href^="/video/"]';
 
@@ -17,6 +17,12 @@ test.describe('public pages', () => {
       json: { error: { code: 400, message: 'INVALID_LOGIN_CREDENTIALS' } },
     }));
     await page.route('https://firestore.googleapis.com/**', route => route.abort());
+  });
+
+  test('offline mode blocks external browser requests', async ({ context }) => {
+    test.skip(process.env.E2E_OFFLINE !== '1', 'Requires the offline browser guard');
+    const page = await context.newPage();
+    await expect(page.goto('https://network-blocked.invalid/')).rejects.toThrow(/ERR_BLOCKED_BY_CLIENT/);
   });
 
   test('home page exposes its primary heading, labeled search, and language', async ({ page }) => {
@@ -188,7 +194,7 @@ test.describe('public pages', () => {
         fail = false;
         return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Controlled failure' });
       }
-      return route.continue();
+      return route.fallback();
     });
     await page.goto('/random');
     const failure = page.locator('section').getByRole('alert');
@@ -196,6 +202,9 @@ test.describe('public pages', () => {
     await page.getByRole('button', { name: /Başka Bir Tane Getir|Get Another One/i }).click();
     await expect(page.locator(videoLinks).first()).toBeVisible();
     await expect(failure).toHaveCount(0);
+    if (process.env.E2E_OFFLINE === '1') {
+      await expect(page.goto('https://network-blocked.invalid/random')).rejects.toThrow(/ERR_BLOCKED_BY_CLIENT/);
+    }
   });
 
   test('merged home preserves the trending section and curated order', async ({ page }) => {
@@ -375,8 +384,9 @@ test.describe('public pages', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test('auth forms cannot submit credentials natively before hydration', async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
+  test('auth forms cannot submit credentials natively before hydration', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+    await blockExternalRequests(context);
     const page = await context.newPage();
     for (const path of ['/login', '/signup']) {
       await page.goto(path);

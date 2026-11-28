@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/offline';
 
 test.describe('controlled latest-video pagination', () => {
   test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the documented 25-video fixture backend');
