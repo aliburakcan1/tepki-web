@@ -97,8 +97,8 @@ role inference. Existing annotation labels are never rewritten.
 Search expands an exact full-name query in both directions, ignoring case and
 normalizing Unicode/whitespace. Partial names and a name embedded in a longer
 query are not expanded. MongoDB matches all group names; Qdrant uses a shared
-fusion of dense/sparse prefetches for each name. Default unaliased search is
-unchanged. No reindex or production seed is required to deploy the code.
+fusion of dense/sparse prefetches for each name. Unmapped queries are not expanded.
+No reindex or production seed is required to deploy the code.
 
 Creating or editing a group whose name overlaps another group returns a conflict;
 edit the existing group instead. Update/delete requests include revisions to
@@ -117,6 +117,31 @@ data, without real accounts or database writes. With a local web server running:
 $env:E2E_BASE_URL="http://localhost:3127"; $env:E2E_CONTROLLED_ANNOTATIONS="1"
 npm run test:e2e -- annotation-workspace.spec.ts --project=chromium
 ```
+
+## Search ranking and sorting
+
+Search defaults to 90% hybrid relevance, 5% freshness and 5% popularity.
+Hybrid scores are divided by the maximum in the candidate pool. Freshness uses
+the tweet publication timestamp, falling back to its insertion timestamp, and
+is normalized across the known date range. Popularity uses `log(1 + views)`
+divided by the pool maximum of that value. Missing metrics contribute zero;
+malformed metrics are logged and treated as missing.
+
+Relevance, Newest and Popular use the same fixed pool of up to 500 hybrid
+candidates, reduced to stay within the total alias-query budget. The response
+advertises `candidate_limit`, and the UI explains that sorting is not across the
+entire archive. Normalization and stable hybrid-score/tweet-ID tie-breakers keep
+pagination consistent for unchanged data; there is no frozen snapshot if the
+underlying data changes.
+
+The selector keeps the query, resets pagination on a sort change, and retains
+`sort=relevance|newest|popular` in the URL and subsequent pages. The existing
+`search_submit` event also records the chosen mode.
+
+If Qdrant is unavailable, the explicit keyword-fallback notice remains visible.
+The same alias names are used; relevance keeps its existing keyword order (there
+is no hybrid score to blend), while Newest/Popular sort all active keyword matches
+by publication/insertion time or views. Deploy the service before this UI.
 
 ## Latest videos and public API limits
 

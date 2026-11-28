@@ -19,6 +19,35 @@ function load(relative, overrides = {}) {
   return instance.exports;
 }
 
+test("public browser and server searches forward sorting and candidate scope", async () => {
+  const previousFetch = global.fetch;
+  const bodies = [];
+  global.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return {
+      ok: true, status: 200,
+      json: async () => ({ videos: [], total: 0, has_more: false, candidate_limit: 77 }),
+    };
+  };
+  const shared = { "./video-labels": { videoLabels: () => [] } };
+  try {
+    const browser = load(path.join("src", "lib", "api.ts"), {
+      ...shared, "./utils": { getCookie: () => undefined },
+    });
+    const server = load(path.join("src", "lib", "api-server.ts"), {
+      ...shared,
+      "next/headers": { cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() },
+      "./backend-headers": { backendHeaders: () => new Headers() },
+    });
+    for (const client of [browser, server]) {
+      const result = await client.searchVideos("A name", 2, 12, "popular");
+      assert.equal(result.candidate_limit, 77);
+    }
+    assert.deepEqual(bodies[0].d, { query: "A name", page: 2, limit: 12, sort: "popular" });
+    assert.deepEqual(bodies[1], { query: "A name", page: 2, limit: 12, sort: "popular" });
+  } finally { global.fetch = previousFetch; }
+});
+
 test("admin access follows verified token claims and resets on account changes", async () => {
   const states = [];
   let index = 0;

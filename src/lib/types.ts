@@ -40,6 +40,7 @@ export interface VideoResponse {
   total_is_exact?: boolean;
   search_backend?: 'qdrant' | 'mongodb';
   fallback_used?: boolean;
+  candidate_limit?: number | null;
 }
 
 export interface LatestVideoResponse {
@@ -64,6 +65,7 @@ export interface SearchVideoResult {
   total_is_exact?: boolean;
   search_backend?: 'qdrant' | 'mongodb';
   fallback_used: boolean;
+  candidate_limit?: number | null;
 }
 
 export interface SuggestionResponse {

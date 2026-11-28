@@ -4,6 +4,7 @@
 import { cache } from 'react';
 import { cookies, headers as requestHeaders } from 'next/headers';
 import { videoLabels } from './video-labels';
+import type { SearchSort } from './search-sort';
 import { backendHeaders } from './backend-headers';
 import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
@@ -87,10 +88,10 @@ function transformVideo(apiVideo: any): Video {
   };
 }
 
-export const searchVideos = async (query: string, page: number = 1, limit: number = 12): Promise<SearchVideoResult> => {
+export const searchVideos = async (query: string, page: number = 1, limit: number = 12, sort: SearchSort = 'relevance'): Promise<SearchVideoResult> => {
   const response: VideoResponse | null = await fetchFromBackend('/api/videos', {
     method: 'POST',
-    body: JSON.stringify({ query, page, limit }),
+    body: JSON.stringify({ query, page, limit, sort }),
   });
   if (!response || !Array.isArray(response.videos) || typeof response.total !== 'number') {
     throw new Error('Video search failed');
@@ -109,6 +110,7 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
     total_is_exact: response.total_is_exact,
     search_backend: response.search_backend,
     fallback_used: response.fallback_used === true,
+    candidate_limit: response.candidate_limit,
   };
 };
 

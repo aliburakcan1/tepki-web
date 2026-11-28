@@ -3,6 +3,8 @@ const http = require("node:http");
 const videos = Array.from({ length: 25 }, (_, index) => ({
   tweet_id: (1900000000000000000n + BigInt(25 - index)).toString(),
   title: `Fixture video ${25 - index}`,
+  timestamp: index + 1,
+  views: (index % 13) * 100,
   url: `https://x.com/i/status/${1900000000000000000n + BigInt(25 - index)}`,
   ...(index === 0 ? { author_username: "fixture_source" } : {}),
   ...(index === 1 ? { author_username: "bad/name", program: ["First show", "Second show"], art: ["Painting", "Theatre"] } : {}),
@@ -61,9 +63,18 @@ http.createServer(async (request, response) => {
   }
   if (url.pathname === "/api/videos" || url.pathname === "/api/similar_videos") {
     const matches = videos.filter(video => video.tweet_id !== query.tweet_id);
+    if (url.pathname === "/api/videos") {
+      const sort = query.sort ?? "relevance";
+      if (!["relevance", "newest", "popular"].includes(sort)) return send(422, { detail: "Invalid search sort" });
+      if (sort !== "relevance") {
+        const field = sort === "newest" ? "timestamp" : "views";
+        matches.sort((a, b) => b[field] - a[field] || a.tweet_id.localeCompare(b.tweet_id));
+      }
+    }
     return send(200, {
       videos: matches.slice(skip, skip + limit), total: matches.length,
       has_more: skip + limit < matches.length, total_is_exact: true,
+      ...(url.pathname === "/api/videos" ? { candidate_limit: 500, search_backend: "qdrant", fallback_used: false, total_is_exact: false } : {}),
     });
   }
   return send(200, { videos: videos.slice(skip, skip + limit), has_more: skip + limit < videos.length });
