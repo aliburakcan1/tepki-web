@@ -64,7 +64,7 @@ export const translations = {
     // Random Page
     random: {
       title: 'Rastgele Video 🎲',
-      subtitle: 'Şanslı mısınız? İşte size rastgele bir video.',
+      subtitle: 'Yeni onaylanan etiketlere öncelik vererek arşivden keşfedin.',
       getAnotherOne: 'Başka Bir Tane Getir',
       couldNotLoad: 'Rastgele bir video yüklenemedi. Lütfen tekrar deneyin.',
       loading: 'Yükleniyor...',
@@ -221,7 +221,7 @@ export const translations = {
     // Random Page
     random: {
       title: 'Random Video 🎲',
-      subtitle: 'Feeling lucky? Here is a random video for you.',
+      subtitle: 'Discover the archive with priority for newly approved annotations.',
       getAnotherOne: 'Get Another One',
       couldNotLoad: 'Could not load a random video. Please try again.',
       loading: 'Loading...',

@@ -48,6 +48,37 @@ test("public browser and server searches forward sorting and candidate scope", a
   } finally { global.fetch = previousFetch; }
 });
 
+test("random discovery forwards bounded exclusions and distinguishes empty from failed requests", async () => {
+  const previousFetch = global.fetch;
+  const calls = [];
+  let status = 200;
+  global.fetch = async (url, options) => {
+    calls.push([url, options]);
+    return { ok: status === 200, status, json: async () => ({ tweet_id: "123", title: "Synthetic" }) };
+  };
+  try {
+    const { getRandomVideo } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": { videoLabels: () => [] },
+      "next/headers": { cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() },
+      "./backend-headers": { backendHeaders: () => new Headers() },
+    });
+    assert.equal((await getRandomVideo(["1", "2"])).id, "123");
+    assert.ok(calls[0][0].endsWith("/api/get_random_reaction?exclude_ids=1&exclude_ids=2"));
+    assert.equal(calls[0][1].cache, "no-store");
+    assert.equal(calls[0][1].next, undefined);
+    await assert.rejects(getRandomVideo(Array(51).fill("1")), /Invalid random/);
+    await assert.rejects(getRandomVideo(["bad"]), /Invalid random/);
+    status = 404;
+    assert.equal(await getRandomVideo(), null);
+    status = 500;
+    await assert.rejects(getRandomVideo(), /request failed/);
+    global.fetch = async () => { throw new Error("Offline"); };
+    await assert.rejects(getRandomVideo(), /request failed/);
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ tweet_id: "bad" }) });
+    await assert.rejects(getRandomVideo(), /Invalid random video response/);
+  } finally { global.fetch = previousFetch; }
+});
+
 test("admin access follows verified token claims and resets on account changes", async () => {
   const states = [];
   let index = 0;

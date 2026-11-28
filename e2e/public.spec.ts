@@ -99,6 +99,73 @@ test.describe('public pages', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
   });
 
+  test('random discovery avoids repeats after another click and reload', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/random');
+    const link = page.locator(videoLinks).first();
+    await expect(link).toBeVisible();
+    const first = await link.getAttribute('href');
+    await page.getByRole('button', { name: /Bir tane daha|Get Another|Başka/i }).click();
+    await expect(link).not.toHaveAttribute('href', first!);
+    const second = await link.getAttribute('href');
+    await page.reload();
+    await expect(link).toBeVisible();
+    await expect(link).not.toHaveAttribute('href', first!);
+    await expect(link).not.toHaveAttribute('href', second!);
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('tepki_random_seen') || '[]').length)).toBe(3);
+  });
+
+  test('random history stays bounded to the last 50 shown IDs', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    test.setTimeout(180_000);
+    await page.goto('/random');
+    const link = page.locator(videoLinks).first();
+    await expect(link).toBeVisible();
+    const shown = [await link.getAttribute('href')];
+    for (let i = 0; i < 54; i++) {
+      const previous = await link.getAttribute('href');
+      await page.getByRole('button', { name: /Başka Bir Tane Getir|Get Another One/i }).click();
+      await expect(link).toBeVisible();
+      await expect(link).not.toHaveAttribute('href', previous!);
+      const current = await link.getAttribute('href');
+      expect(shown.slice(-50)).not.toContain(current);
+      shown.push(current);
+    }
+    const history: string[] = await page.evaluate(() => JSON.parse(sessionStorage.getItem('tepki_random_seen') || '[]'));
+    expect(history).toHaveLength(50);
+    expect(new Set(history).size).toBe(50);
+    expect(history[0]).not.toBe('1900000000000000025');
+  });
+
+  test('random discovery shows failed requests and recovers on retry', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    let fail = true;
+    await page.route('**/random', route => {
+      if (fail && route.request().method() === 'POST' && route.request().headers()['next-action']) {
+        fail = false;
+        return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Controlled failure' });
+      }
+      return route.continue();
+    });
+    await page.goto('/random');
+    const failure = page.locator('section').getByRole('alert');
+    await expect(failure).toContainText(/yüklenemedi|Could not load/);
+    await page.getByRole('button', { name: /Başka Bir Tane Getir|Get Another One/i }).click();
+    await expect(page.locator(videoLinks).first()).toBeVisible();
+    await expect(failure).toHaveCount(0);
+  });
+
+  test('merged home preserves the trending section and curated order', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/');
+    const trending = page.locator('section[aria-labelledby="trending-heading"]');
+    await expect(trending).toBeVisible();
+    await expect(trending.locator(videoLinks)).toHaveCount(3);
+    expect(await trending.locator(videoLinks).evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual([
+      '/video/fixture-video-25', '/video/fixture-video-24', '/video/fixture-video-23',
+    ]);
+  });
+
   test('home renders videos', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator(videoLinks).first()).toBeVisible();

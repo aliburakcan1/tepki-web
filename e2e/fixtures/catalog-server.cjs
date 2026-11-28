@@ -11,6 +11,15 @@ const videos = Array.from({ length: 25 }, (_, index) => ({
   ...(index === 2 ? { program: "Legacy show" } : {}),
 }));
 
+const randomVideos = [
+  ...videos,
+  ...Array.from({ length: 35 }, (_, index) => ({
+    tweet_id: (1900000000000000100n + BigInt(index)).toString(),
+    title: `Random fixture ${index + 1}`,
+    url: `https://x.com/i/status/${1900000000000000100n + BigInt(index)}`,
+  })),
+];
+
 http.createServer(async (request, response) => {
   const url = new URL(request.url, "http://127.0.0.1:8127");
   const send = (status, data) => {
@@ -26,12 +35,18 @@ http.createServer(async (request, response) => {
   if (request.url === "/api/suggestions") {
     return send(200, { people: [], tags: ["fixture"], program: [], music: [], animal: [], sport: [] });
   }
+  if (request.method === "GET" && url.pathname === "/api/trending") {
+    return send(200, { videos: videos.slice(0, 3), source: "curated", ends_at: "2030-12-01T00:00:00Z" });
+  }
   if (request.url === "/log/click") return send(200, { status: "logged" });
   if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {
     return send(200, { videos: videos.slice(0, 1000) });
   }
   if (request.method === "GET" && url.pathname === "/api/get_random_reaction") {
-    return send(200, videos[0]);
+    const excluded = url.searchParams.getAll("exclude_ids");
+    const video = randomVideos.find(item => !excluded.includes(item.tweet_id))
+      ?? excluded.map(id => randomVideos.find(item => item.tweet_id === id)).find(Boolean);
+    return video ? send(200, video) : send(404, { detail: "No videos found" });
   }
   const postEndpoints = new Set([
     "/api/new_videos", "/api/videos", "/api/get_popular_videos",
