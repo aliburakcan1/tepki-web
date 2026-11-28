@@ -208,6 +208,61 @@ test("annotation client validates responses, preserves IDs and surfaces conflict
   } finally { global.fetch = previousFetch; }
 });
 
+test("alias client and proxy preserve revisions and reject invalid responses", async () => {
+  const { annotationApi, AnnotationRequestError } = load(path.join("src", "lib", "annotations.ts"), {
+    "@/lib/firebase": { auth: { currentUser: { getIdToken: async () => "synthetic-id-token" } } },
+  });
+  const item = {
+    id: "000000000000000000000003", canonical_name: "Real name", aliases: ["Stage name"],
+    revision: 3, updated_at: "2026-11-28T00:00:00Z",
+  };
+  const previousFetch = global.fetch;
+  const previousBase = process.env.API_BASE_URL;
+  const calls = [];
+  try {
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return Response.json(url.includes("/delete") ? { deleted: true } : item);
+    };
+    assert.deepEqual(await annotationApi.saveAlias("Real name", ["Stage name"], item), item);
+    assert.deepEqual(JSON.parse(calls[0].options.body), {
+      canonical_name: "Real name", aliases: ["Stage name"], revision: 3,
+    });
+    await annotationApi.deleteAlias(item);
+    assert.deepEqual(JSON.parse(calls[1].options.body), { revision: 3 });
+    global.fetch = async () => Response.json({ items: [item], has_more: false });
+    assert.deepEqual((await annotationApi.aliases(2, "stage")).items, [item]);
+    global.fetch = async () => Response.json({ ...item, revision: "3" });
+    await assert.rejects(annotationApi.saveAlias("Real name", ["Stage name"], item), /invalid response/);
+    global.fetch = async () => Response.json({ detail: "Mapping changed" }, { status: 409 });
+    await assert.rejects(annotationApi.deleteAlias(item),
+      error => error instanceof AnnotationRequestError && error.status === 409 && error.message === "Mapping changed");
+
+    const { NextRequest } = require("next/server");
+    const proxy = load(path.join("src", "app", "api", "annotations", "[...path]", "route.ts"));
+    process.env.API_BASE_URL = "http://alias-backend.invalid";
+    const forwarded = [];
+    global.fetch = async (url, options) => {
+      if (url.endsWith("/me")) return Response.json({ schema_version: 2 });
+      forwarded.push({ url, options });
+      return Response.json(item);
+    };
+    const headers = { Authorization: "Bearer synthetic-id-token", "X-Annotation-Schema-Version": "2" };
+    for (const [method, target] of [["POST", "aliases"], ["PUT", `aliases/${item.id}`], ["POST", `aliases/${item.id}/delete`]]) {
+      const response = await proxy[method](new NextRequest(`http://localhost/api/annotations/${target}`, {
+        method, headers, body: JSON.stringify({ revision: 3 }),
+      }), { params: Promise.resolve({ path: target.split("/") }) });
+      assert.equal(response.status, 200);
+    }
+    assert.equal(forwarded.length, 3);
+    assert.equal(forwarded[1].options.method, "PUT");
+    assert.deepEqual(JSON.parse(forwarded[2].options.body), { revision: 3 });
+  } finally {
+    global.fetch = previousFetch;
+    if (previousBase === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousBase;
+  }
+});
+
 test("admin editor publishes immediately and can start a new revision", async () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");

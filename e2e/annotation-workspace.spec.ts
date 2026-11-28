@@ -16,6 +16,9 @@ async function prepare(page: Page) {
   calls.length = 0;
   savedFields = null;
   let draft: typeof fields | null = null;
+  let aliases: Array<{
+    id: string; canonical_name: string; aliases: string[]; revision: number; updated_at: string;
+  }> = [];
   const now = Math.floor(Date.now() / 1000);
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const token = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
@@ -51,6 +54,29 @@ async function prepare(page: Page) {
     const url = new URL(route.request().url());
     const path = url.pathname.replace('/api/annotations/', '');
     if (path === 'me') return route.fulfill({ json: { is_admin: true } });
+    if (path === 'aliases') {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { items: aliases, has_more: false } });
+      const body = route.request().postDataJSON();
+      const names = [body.canonical_name, ...body.aliases].map((name: string) => name.toLocaleLowerCase('tr'));
+      if (aliases.some(item => [item.canonical_name, ...item.aliases].some(name => names.includes(name.toLocaleLowerCase('tr'))))) {
+        return route.fulfill({ status: 409, json: { detail: 'A name already belongs to another mapping' } });
+      }
+      const item = { ...body, id: '000000000000000000000003', revision: 1, updated_at: new Date().toISOString() };
+      aliases.push(item);
+      return route.fulfill({ json: item });
+    }
+    if (path.startsWith('aliases/')) {
+      const body = route.request().postDataJSON();
+      const current = aliases.find(item => item.id === path.split('/')[1]);
+      if (!current) return route.fulfill({ status: 404, json: { detail: 'Mapping not found' } });
+      if (current.revision !== body.revision) return route.fulfill({ status: 409, json: { detail: 'Mapping changed' } });
+      if (path.endsWith('/delete')) {
+        aliases = aliases.filter(item => item.id !== current.id);
+        return route.fulfill({ json: { deleted: true } });
+      }
+      Object.assign(current, body, { revision: current.revision + 1, updated_at: new Date().toISOString() });
+      return route.fulfill({ json: current });
+    }
     if (path.startsWith('editor/')) {
       const published = path === `editor/${tweetId}` ? fields : null;
       return route.fulfill({ json: { tweet_id: path.slice(7), published, contribution: null } });
@@ -224,6 +250,37 @@ test('multi-value context fields accept free text and save as lists', async ({ p
   expect(savedFields?.sport).toEqual(['Football', 'Tennis']);
   await page.keyboard.press('Control+Enter');
   await expect.poll(() => calls.includes('publish')).toBe(true);
+});
+
+test('name lookup administration creates, edits, preserves conflicted input and deletes mappings', async ({ page }) => {
+  await prepare(page);
+  await login(page, '/admin/aliases');
+  const canonical = page.getByLabel(/Ana ad|Canonical name/, { exact: true });
+  const names = page.getByLabel(/Diğer adlar|Other names/, { exact: true });
+  await canonical.fill('Seyfi Dursunoğlu');
+  await names.fill('Huysuz Virjin');
+  const save = page.getByRole('button', { name: /Eşleştirmeyi kaydet|Save mapping/, exact: true });
+  await save.click();
+  const item = page.locator('article');
+  await expect(item).toContainText('Seyfi Dursunoğlu');
+  await expect(item).toContainText('Huysuz Virjin');
+  await item.getByRole('button', { name: /Düzenle|Edit/, exact: true }).click();
+  await names.fill('Huysuz Virjin\nAnother stage name');
+  await save.click();
+  await expect(item).toContainText('Another stage name');
+  await item.getByRole('button', { name: /Düzenle|Edit/, exact: true }).click();
+  await names.fill('Huysuz Virjin\nLocal unsaved name');
+  await page.route('**/api/annotations/aliases/000000000000000000000003', route =>
+    route.fulfill({ status: 409, json: { detail: 'Mapping changed; reload before saving' } }), { times: 1 });
+  await save.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Mapping changed' })).toBeVisible();
+  await expect(names).toHaveValue('Huysuz Virjin\nLocal unsaved name');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: /Düzenlemeyi iptal et|Cancel editing/ }).click();
+  page.once('dialog', dialog => dialog.accept());
+  await item.getByRole('button', { name: /Sil|Delete/, exact: true }).click();
+  await expect(item).toHaveCount(0);
+  await expect(page.getByText(/İsim eşleştirmesi bulunamadı|No name mappings found/)).toBeVisible();
 });
 
 test('catalog retains URL pagination and search, and embeds only the selected tweet', async ({ page }) => {

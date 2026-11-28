@@ -86,6 +86,30 @@ latest published record. Publication is transactional and retries are idempotent
 
 Validation: `npm run test:annotations`, `npm run typecheck`, `npm run build`.
 
+## Name lookup administration
+
+Firebase administrators manage equivalent-name groups at `/admin/aliases`.
+Each group has one canonical name and 1–25 distinct aliases (up to 100 characters
+per name). These are explicit admin-approved equivalences, including any
+actor/character pairs the admin intentionally groups; there is no automatic
+role inference. Existing annotation labels are never rewritten.
+
+Search expands an exact full-name query in both directions, ignoring case and
+normalizing Unicode/whitespace. Partial names and a name embedded in a longer
+query are not expanded. MongoDB matches all group names; Qdrant uses a shared
+fusion of dense/sparse prefetches for each name. Default unaliased search is
+unchanged. No reindex or production seed is required to deploy the code.
+
+Creating or editing a group whose name overlaps another group returns a conflict;
+edit the existing group instead. Update/delete requests include revisions to
+prevent overwriting concurrent edits. Save conflicts preserve entered text and
+refresh the list; editing another group or cancelling asks before discarding
+unsaved input. Deleting requires confirmation.
+
+Deploy the companion service first and verify `/api/annotations/aliases` appears
+in its OpenAPI schema before deploying this UI. Production groups must be entered
+explicitly by an administrator; test examples are seeded only in dev.
+
 Controlled browser regressions use synthetic Firebase responses and annotation
 data, without real accounts or database writes. With a local web server running:
 
