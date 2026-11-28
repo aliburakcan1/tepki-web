@@ -68,6 +68,16 @@ export const suggestionsSchema = z.object({
 });
 export type AnnotationSuggestions = z.infer<typeof suggestionsSchema>;
 
+export const peopleAliasSchema = z.object({
+  id: z.string(),
+  canonical_name: z.string(),
+  aliases: z.array(z.string()),
+  revision: z.number().int().positive(),
+  updated_at: z.string(),
+});
+export type PeopleAlias = z.infer<typeof peopleAliasSchema>;
+const peopleAliasListSchema = z.object({ items: z.array(peopleAliasSchema), has_more: z.boolean() });
+
 export const emptyAnnotation: AnnotationFields = {
   title: "", content: "", people: [], tags: [], program: [], music: [], animal: [], sport: [], art: [],
 };
@@ -124,4 +134,12 @@ export const annotationApi = {
     request(`vocabulary?${new URLSearchParams({ field, q })}`, z.object({ values: z.array(z.string()) }), "GET", undefined, signal),
   suggestions: (tweetId: string, text: string, signal?: AbortSignal) =>
     request("suggestions", suggestionsSchema, "POST", { tweet_id: tweetId, text }, signal),
+  aliases: (page: number, query = "", signal?: AbortSignal) =>
+    request(`aliases?${new URLSearchParams({ page: String(page), q: query })}`, peopleAliasListSchema, "GET", undefined, signal),
+  saveAlias: (canonicalName: string, aliases: string[], current: PeopleAlias | null) =>
+    request(current ? `aliases/${current.id}` : "aliases", peopleAliasSchema, current ? "PUT" : "POST", {
+      canonical_name: canonicalName, aliases, ...(current ? { revision: current.revision } : {}),
+    }),
+  deleteAlias: (current: PeopleAlias) =>
+    request(`aliases/${current.id}/delete`, z.object({ deleted: z.literal(true) }), "POST", { revision: current.revision }),
 };

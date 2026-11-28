@@ -1,5 +1,10 @@
 export const annotationCopy = {
   tr: {
+    aliasesTitle: "İsim eşleştirmeleri", aliasesHint: "Admin tarafından eş anlamlı kabul edilen adlar. Tam kişi adıyla arama iki yönde genişletilir; videoların etiketleri değişmez.",
+    canonicalName: "Ana ad", aliasNames: "Diğer adlar", aliasNamesHint: "Her satıra bir ad yaz. En fazla 25 ad, her biri en fazla 100 karakter.",
+    aliasNew: "Yeni eşleştirme", aliasSave: "Eşleştirmeyi kaydet", aliasSaved: "Eşleştirme kaydedildi.",
+    aliasEmpty: "İsim eşleştirmesi bulunamadı.", aliasDelete: "Sil", aliasDeleteConfirm: "Bu isim eşleştirmesini silmek istiyor musun?",
+    aliasSearch: "Ad ile ara", aliasEdit: "Düzenle", aliasCancel: "Düzenlemeyi iptal et", aliasDeleted: "Eşleştirme silindi.",
     workspace: "Etiketleme çalışma alanı", editTitle: "Etiketlemeyi düzenle", mainFields: "Temel bilgiler",
     filledFields: "alan dolu", detailsHint: "Videonun bağlamını tamamla. Bu alanlar arama ve keşif için kullanılır.",
     draftRestored: "Yayınlanmamış taslağın yüklendi. Yayındaki kayıt, Yayınla düğmesine basana kadar değişmez.",
@@ -53,6 +58,11 @@ export const annotationCopy = {
     suggestionsUnavailable: "Öneriler şu anda kullanılamıyor; alanları elle doldurmaya devam edebilirsin.",
   },
   en: {
+    aliasesTitle: "Name mappings", aliasesHint: "Names explicitly treated as equivalent by an admin. Full-name searches expand both ways; video labels stay unchanged.",
+    canonicalName: "Canonical name", aliasNames: "Other names", aliasNamesHint: "One name per line. Up to 25 names, each at most 100 characters.",
+    aliasNew: "New mapping", aliasSave: "Save mapping", aliasSaved: "Mapping saved.",
+    aliasEmpty: "No name mappings found.", aliasDelete: "Delete", aliasDeleteConfirm: "Delete this name mapping?",
+    aliasSearch: "Search by name", aliasEdit: "Edit", aliasCancel: "Cancel editing", aliasDeleted: "Mapping deleted.",
     workspace: "Annotation workspace", editTitle: "Edit annotation", mainFields: "Main information",
     filledFields: "fields filled", detailsHint: "Complete the video's context. These fields help search and discovery.",
     draftRestored: "Your unpublished draft has been restored. The live record stays unchanged until you click Publish.",
