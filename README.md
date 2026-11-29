@@ -129,14 +129,13 @@ malformed metrics are logged and treated as missing.
 
 Relevance, Newest and Popular use the same fixed pool of up to 500 hybrid
 candidates, reduced to stay within the total alias-query budget. The response
-advertises `candidate_limit`, and the UI explains that sorting is not across the
-entire archive. Normalization and stable hybrid-score/tweet-ID tie-breakers keep
+advertises `candidate_limit`; sorting is not across the entire archive.
+Normalization and stable hybrid-score/tweet-ID tie-breakers keep
 pagination consistent for unchanged data; there is no frozen snapshot if the
 underlying data changes.
 
-The selector keeps the query, resets pagination on a sort change, and retains
-`sort=relevance|newest|popular` in the URL and subsequent pages. The existing
-`search_submit` event also records the chosen mode.
+The interface defaults to relevance without a sort selector. Existing URLs with
+`sort=relevance|newest|popular` retain their mode on subsequent pages and searches.
 
 If Qdrant is unavailable, the explicit keyword-fallback notice remains visible.
 The same alias names are used; relevance keeps its existing keyword order (there
@@ -164,7 +163,7 @@ Selected chips are individually removable; clear preserves the query/sort.
 The API permits five values per category and 100 characters per value.
 Malformed URL filters show an explicit localized alert, never an unfiltered
 fallback. Loading, vocabulary errors with retry, empty filtered results, service
-errors with fresh server retry, and exact/candidate result totals are distinct.
+and errors with fresh server retry remain distinct.
 
 Filters need the companion service (#24) endpoints. Qdrant payload/index
 backfill happens through the service's normal reconciliation. Missing Qdrant

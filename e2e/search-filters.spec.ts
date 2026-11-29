@@ -24,7 +24,7 @@ test.describe('shareable search filters', () => {
     await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL! }]);
   });
 
-  test('direct multi-value URL survives pagination, reload, sorting and history', async ({ page, request }) => {
+  test('direct multi-value URL survives pagination, reload and history', async ({ page, request }) => {
     await page.goto('/?query=fixture&sort=newest&page=2&people=Ada&people=Grace');
     await expect(page.locator(cards)).toHaveCount(12);
     await captured(request, session, {
@@ -43,13 +43,12 @@ test.describe('shareable search filters', () => {
     await expect(page.locator(cards)).toHaveCount(1);
     await page.reload();
     await expect(page.locator(cards)).toHaveCount(1);
-    await page.getByRole('combobox', { name: 'Sıralama' }).selectOption('popular');
-    await expect(page.locator(cards)).toHaveCount(12);
     const params = new URL(page.url()).searchParams;
-    expect(params.has('page')).toBe(false);
+    expect(params.get('page')).toBe('3');
+    expect(params.get('sort')).toBe('newest');
     expect(params.getAll('people')).toEqual(['Ada', 'Grace']);
     await captured(request, session, {
-      query: 'fixture', page: 1, limit: 12, sort: 'popular', filters: { people: ['Ada', 'Grace'] },
+      query: 'fixture', page: 3, limit: 12, sort: 'newest', filters: { people: ['Ada', 'Grace'] },
     });
   });
 

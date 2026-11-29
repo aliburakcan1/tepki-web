@@ -2,7 +2,7 @@
 
 import { Logo } from "@/components/logo";
 import { TagCloud } from "@/components/tag-cloud";
-import { SearchHandler, SearchSortSelector } from "./search-handler";
+import { SearchHandler } from "./search-handler";
 import { useLanguage } from "@/context/language-provider";
 import { ReactNode } from "react";
 import { VideoGrid } from "@/components/video-grid";
@@ -38,7 +38,6 @@ function HomeContentInner({ query, children, trending, filters }: {
                         {t.home.resultsFor} {query && <>&quot;{query}&quot;</>}
                     </h2>
                 )}
-                {searching && <SearchSortSelector />}
                 {isPending ? (
                     <div className="space-y-8 animate-in fade-in duration-300">
                         <VideoGrid isLoading={true} videos={[]} />
