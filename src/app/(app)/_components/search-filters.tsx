@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { SectionError } from '@/components/section-error';
 import { useLanguage } from '@/context/language-provider';
 import { useNavigation } from '@/context/navigation-provider';
-import { FILTER_FIELDS, writeSearchFilters, type FilterField, type FilterVocabulary, type SearchFilters } from '@/lib/search-filters';
+import { FILTER_FIELDS, searchFiltersEnabled, writeSearchFilters, type FilterField, type FilterVocabulary, type SearchFilters } from '@/lib/search-filters';
 
 export function ClearSearchFiltersButton() {
   const router = useRouter();
@@ -114,6 +114,7 @@ export function SearchFilterControls({ filters }: { filters: SearchFilters | nul
   const params = useSearchParams();
   const { t } = useLanguage();
   const { startTransition } = useNavigation();
+  if (!searchFiltersEnabled()) return null;
   if (filters === null) return <div role="alert" className="my-6 space-y-3">
     <p>{t.filters.invalid}</p><ClearSearchFiltersButton />
   </div>;
