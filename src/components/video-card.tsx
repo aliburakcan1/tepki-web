@@ -25,6 +25,7 @@ import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { startTransition, useEffect, useState } from "react";
 import { getDownloadLinkAction, getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
+import { SectionError } from "@/components/section-error";
 
 
 export function VideoCard({ video, position }: { video: Video, position?: number }) {
@@ -34,11 +35,13 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     const { logClick } = useActivityLogger();
     const [fullVideoDetails, setFullVideoDetails] = useState<Video | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+    const [detailsError, setDetailsError] = useState(false);
 
     useEffect(() => {
         startTransition(() => {
             setFullVideoDetails(null);
             setIsLoadingDetails(false);
+            setDetailsError(false);
         });
     }, [video.tweet_id]);
 
@@ -82,19 +85,27 @@ export function VideoCard({ video, position }: { video: Video, position?: number
         });
     }
 
-    const handleInfoClick = async () => {
+    const loadDetails = async () => {
+        if (!fullVideoDetails && !isLoadingDetails) {
+            setIsLoadingDetails(true);
+            setDetailsError(false);
+            try {
+                const details = await getVideoDetailsAction(video.tweet_id);
+                setFullVideoDetails(details);
+            } catch {
+                setDetailsError(true);
+            } finally {
+                setIsLoadingDetails(false);
+            }
+        }
+    };
+
+    const handleInfoClick = () => {
         logClick('info_click', video.tweet_id, {
             source: 'video_card',
             position
         });
-        if (!fullVideoDetails && !isLoadingDetails) {
-            setIsLoadingDetails(true);
-            const details = await getVideoDetailsAction(video.tweet_id);
-            if (details) {
-                setFullVideoDetails(details);
-            }
-            setIsLoadingDetails(false);
-        }
+        void loadDetails();
     }
 
     const displayVideo = fullVideoDetails || video;
@@ -150,6 +161,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                     <div>
                                         {isLoadingDetails ? (
                                             <div className="mt-4 text-sm text-muted-foreground">{t.videoCard.loadingDetails}</div>
+                                        ) : detailsError ? (
+                                            <SectionError message={t.errors.detailsFailed} onRetry={() => void loadDetails()} />
                                         ) : (
                                             <div className="mt-4 text-sm space-y-2">
                                                 {displayVideo.people && Array.isArray(displayVideo.people) && displayVideo.people.filter(p => p !== '-').length > 0 && (

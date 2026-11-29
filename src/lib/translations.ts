@@ -30,6 +30,8 @@ export const translations = {
       searchingFor: 'aranıyor',
       loadingVideos: 'Videolar yükleniyor...',
       pleaseWait: 'İçeriği getirirken lütfen bekleyin',
+      noTrending: 'Henüz yükselen video yok.',
+      noTags: 'Henüz gösterilecek etiket yok.',
     },
     // Search
     search: {
@@ -46,6 +48,10 @@ export const translations = {
     errors: {
       requestFailed: 'İçerik yüklenemedi. Lütfen tekrar deneyin.',
       retry: 'Tekrar dene',
+      popularFailed: 'Popüler videolar yüklenemedi.',
+      trendingFailed: 'Yükselen videolar yüklenemedi.',
+      tagsFailed: 'Etiketler yüklenemedi.',
+      detailsFailed: 'Video detayları yüklenemedi.',
     },
     // Popular Page
     popular: {
@@ -55,6 +61,7 @@ export const translations = {
       weekly: 'Haftalık',
       monthly: 'Aylık',
       yearly: 'Bu yıl',
+      noVideos: 'Popüler video bulunamadı.',
     },
     // Last Added Page
     lastAdded: {
@@ -187,6 +194,8 @@ export const translations = {
       searchingFor: 'Searching for',
       loadingVideos: 'Loading videos...',
       pleaseWait: 'Please wait while we fetch the content',
+      noTrending: 'There are no trending videos yet.',
+      noTags: 'There are no tags to show yet.',
     },
     // Search
     search: {
@@ -203,6 +212,10 @@ export const translations = {
     errors: {
       requestFailed: 'Content could not be loaded. Please try again.',
       retry: 'Try again',
+      popularFailed: 'Popular videos could not be loaded.',
+      trendingFailed: 'Trending videos could not be loaded.',
+      tagsFailed: 'Tags could not be loaded.',
+      detailsFailed: 'Video details could not be loaded.',
     },
     // Popular Page
     popular: {
@@ -212,6 +225,7 @@ export const translations = {
       weekly: 'Weekly',
       monthly: 'Monthly',
       yearly: 'This year',
+      noVideos: 'No popular videos found.',
     },
     // Last Added Page
     lastAdded: {
