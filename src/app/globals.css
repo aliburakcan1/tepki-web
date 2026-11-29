@@ -90,14 +90,14 @@
     --card-foreground: 220 10% 20%;
     --popover: 220 20% 100%;
     --popover-foreground: 220 10% 20%;
-    --primary: 142.1 76.2% 36.3%; /* green */
+    --primary: 142.1 76.2% 25%; /* green */
     --primary-foreground: 355.7 100% 97.3%;
     --secondary: 220 15% 90%; /* lighter gray */
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 220 15% 90%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215.4 16.3% 41%;
     --accent: 142.1 76.2% 46.3%; /* lighter green */
-    --accent-foreground: 355.7 100% 97.3%;
+    --accent-foreground: 144.9 80.4% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 220 15% 85%;

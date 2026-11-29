@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Progress } from './ui/progress';
+import { useLanguage } from '@/context/language-provider';
 
 export function LoadingBar() {
+    const { t } = useLanguage();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const [isLoading, setIsLoading] = useState(false);
@@ -43,7 +45,7 @@ export function LoadingBar() {
 
     return (
         <div className="fixed top-0 left-0 right-0 z-50">
-            <Progress value={progress} className="h-1 rounded-none" />
+            <Progress value={progress} aria-label={t.header.loadingPage} className="h-1 rounded-none" />
         </div>
     );
 }
