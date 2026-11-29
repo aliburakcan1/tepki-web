@@ -13,7 +13,7 @@ import Link from "next/link";
 import { cn, createVideoSlug } from "@/lib/utils";
 import {
     AlertDialog,
-    AlertDialogAction,
+    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
@@ -185,7 +185,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                                <AlertDialogAction>{t.videoCard.close}</AlertDialogAction>
+                                <AlertDialogCancel className="border-transparent bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground">{t.videoCard.close}</AlertDialogCancel>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>

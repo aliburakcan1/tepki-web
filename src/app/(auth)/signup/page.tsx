@@ -117,7 +117,7 @@ export default function SignupPage() {
                 </Form>
                 <div className="mt-4 text-center text-sm">
                     {t.signup.haveAccount}{' '}
-                    <Link href="/login" className="underline text-primary hover:text-primary/80">
+                    <Link href="/login" className="underline text-primary hover:decoration-2">
                         {t.signup.loginLink}
                     </Link>
                 </div>
