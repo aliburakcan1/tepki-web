@@ -1,0 +1,110 @@
+"use client";
+
+import { useLanguage } from "@/context/language-provider";
+
+const notice = {
+  tr: {
+    title: "Gizlilik ve çerez bildirimi",
+    intro: "Bu bildirim, Tepki'yi kullandığınızda işlenen bilgileri ve tarayıcı depolamasını açıklar.",
+    sections: [
+      {
+        title: "Hesap ve favoriler",
+        paragraphs: [
+          "Giriş ve kayıt işlemleri Google Firebase Authentication ile yürütülür. E-posta ve parola ile giriş veya kayıtta bu bilgiler Firebase'e iletilir. Hesabınızın kimliği, e-posta adresi, görünen adı ve varsa profil fotoğrafı profilinizi göstermek için kullanılır. Favori video kimlikleri ve bir zaman damgası Firebase Firestore'da hesabınızla ilişkilendirilir.",
+          "Tarayıcınızda tepki_user adlı yerel depolama kaydı profil bilgilerini tutabilir. Önceki sürümlerden kalan favorites_<kullanıcı kimliği> kayıtları, giriş yaptığınızda Firestore'a taşınabilir.",
+          "Yönetici olarak video açıklaması veya etiket katkısı kaydederseniz, gönderdiğiniz alanlar, X gönderi kimliği, hesap kimliği, sürüm ve tarih bilgileri servis veritabanında saklanır.",
+        ],
+      },
+      {
+        title: "Çerezler ve tarayıcı depolaması",
+        paragraphs: [
+          "tepki_user_id çerezi, ziyaretleri ve etkileşimleri ilişkilendirmek için kullanılır. Giriş yapmamış ziyaretçiler için rastgele bir kimlik içerir, 30 gün sürer ve ziyaretlerde yenilenir. Giriş yapanlarda Firebase kullanıcı kimliğini içerir ve oluşturulduğunda 365 günlük süreyle ayarlanır.",
+          "language yerel depolamada seçtiğiniz dili tutar. tepki_random_seen, rastgele gösterilen son videoları; tepki_page_view_attribution_sent ise ilk ziyaret kaynağının sekmede gönderilip gönderilmediğini oturum depolamasında tutar. Oturum depolaması sekme oturumu boyunca, yerel depolama ise temizlenene kadar kalabilir. Firebase de oturumu sürdürmek için tarayıcı depolaması kullanabilir.",
+        ],
+      },
+      {
+        title: "Ziyaret ve etkileşim kayıtları",
+        paragraphs: [
+          "Sayfa görüntüleme, arama, gezinme ve video etkileşimlerini hizmeti çalıştırmak, kullanımı anlamak ve sorunları incelemek için kaydederiz. Gönderilen alanlar olay türü, ziyaretçi veya hesap kimliği, sayfa yolu, varsa video kimliği, arama metni, zaman damgası ve işleme bağlı metaveridir; metaveri etiket, kategori, kaynak, sıra, sıralama, işlem veya hedef içerebilir. Arama metni ham olarak gönderilir ve günlüklerde yer alabilir.",
+          "Bir sekmedeki ilk sayfa görüntülemesinde varsa yönlendiren sitenin yalnızca alan adı ile utm_source, utm_medium ve utm_campaign değerleri gönderilir. Tarayıcının user-agent bilgisi sunucuya iletilir ve bundan bir bot işareti türetilir. IP adresi gibi bağlantı bilgileri sunuculara iletilebilir ve istek sınırlandırmada kullanılabilir.",
+        ],
+      },
+      {
+        title: "Hizmet sağlayıcılar ve saklama",
+        paragraphs: [
+          "Google Firebase kimlik doğrulama ve favorileri, New Relic hizmet günlükleri ve izlemeyi sağlar. X önizlemesi içeren bir kart görüntüleme alanına yaklaştığında veya yönetim önizlemesi açıldığında X'in gömme betiği yüklenebilir; X kendi politikalarına göre bağlantı bilgilerini ve çerezleri işleyebilir. Barındırma ve ağ sağlayıcıları da bağlantı bilgilerini işleyebilir.",
+          "Hesap, favori ve katkı verileri ile olay ve servis günlükleri için kesin saklama süresi henüz doğrulanmamıştır; süre kullanılan altyapı ve sağlayıcı ayarlarına bağlıdır. Süre netleştiğinde bu bildirimi güncelleyeceğiz.",
+        ],
+      },
+      {
+        title: "Tercihleriniz",
+        paragraphs: [
+          "Tarayıcınızın ayarlarından çerezleri ve yerel veya oturum depolamasını silebilir ya da engelleyebilirsiniz. Bu işlem oturumunuzu, dil tercihinizi ve bazı özellikleri etkileyebilir. Bu sayfa bir bilgilendirme bildirimi sunar; uygulamada ayrıca bir çerez onayı seçimi bulunmaz.",
+        ],
+      },
+    ],
+    contact: "Sorularınız için",
+  },
+  en: {
+    title: "Privacy and cookie notice",
+    intro: "This notice explains the information and browser storage used when you visit Tepki.",
+    sections: [
+      {
+        title: "Account and favorites",
+        paragraphs: [
+          "Sign-in and registration use Google Firebase Authentication. Email and password are sent to Firebase when you register or sign in with those credentials. Your account ID, email address, display name and, if available, profile photo are used to display your profile. Favorite video IDs and a timestamp are associated with your account in Firebase Firestore.",
+          "The tepki_user local storage entry may hold profile information in your browser. Legacy favorites_<user ID> entries may be migrated to Firestore when you sign in.",
+          "If you save a video description or tag contribution as an administrator, the submitted fields, X post ID, account ID, revision and dates are stored in the service database.",
+        ],
+      },
+      {
+        title: "Cookies and browser storage",
+        paragraphs: [
+          "The tepki_user_id cookie links visits and interactions. For signed-out visitors it contains a random ID, lasts 30 days and is renewed on visits. For signed-in users it contains the Firebase user ID and is set for 365 days when created.",
+          "The language local storage entry keeps your chosen language. In session storage, tepki_random_seen keeps recently shown random videos and tepki_page_view_attribution_sent records whether the first visit's attribution was sent in the tab. Session storage can last for the tab session and local storage can remain until cleared. Firebase may also use browser storage to maintain sign-in.",
+        ],
+      },
+      {
+        title: "Visit and interaction records",
+        paragraphs: [
+          "We record page views, searches, navigation and video interactions to operate the service, understand usage and investigate problems. Sent fields include the event type, visitor or account ID, page path, video ID when relevant, search text, timestamp and action-specific metadata; metadata can include a tag, category, source, position, sort order, action or destination. Search text is sent in raw form and may appear in logs.",
+          "On the first page view in a tab, the referring site's hostname only and any utm_source, utm_medium and utm_campaign values are sent. The browser user agent is forwarded to the service and used to derive a bot flag. Connection information such as an IP address may reach the servers and be used for rate limiting.",
+        ],
+      },
+      {
+        title: "Service providers and retention",
+        paragraphs: [
+          "Google Firebase provides authentication and favorites, and New Relic provides service logging and monitoring. X's embed script may load when a card with an X preview approaches the viewport or an administrative preview is opened; X may process connection data and cookies under its own policies. Hosting and network providers may also process connection data.",
+          "The exact retention period for account, favorite and contribution data and for event and service logs has not yet been verified; it depends on infrastructure and provider settings. We will update this notice when the period is confirmed.",
+        ],
+      },
+      {
+        title: "Your choices",
+        paragraphs: [
+          "You can clear or block cookies and local or session storage in your browser settings. This can affect your sign-in, language preference and some features. This page provides information; the application does not currently offer a separate cookie consent choice.",
+        ],
+      },
+    ],
+    contact: "For questions",
+  },
+};
+
+export function PrivacyContent() {
+  const { language } = useLanguage();
+  const copy = notice[language];
+  return (
+    <article className="container mx-auto max-w-3xl space-y-8 px-4 py-12">
+      <header className="space-y-3">
+        <h1 className="font-headline text-3xl font-bold">{copy.title}</h1>
+        <p>{copy.intro}</p>
+      </header>
+      {copy.sections.map(section => (
+        <section key={section.title} className="space-y-3">
+          <h2 className="font-headline text-xl font-semibold">{section.title}</h2>
+          {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+        </section>
+      ))}
+      <p>{copy.contact}: <a className="text-foreground underline underline-offset-4 hover:decoration-2" href="mailto:tepkiapp@gmail.com">tepkiapp@gmail.com</a></p>
+    </article>
+  );
+}

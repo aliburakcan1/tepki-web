@@ -132,6 +132,77 @@ test.describe('public pages', () => {
     await expect(page.locator('footer')).toContainText('12,345 annotations');
   });
 
+  test('privacy notice is linked from public and authentication footers', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    for (const path of ['/', '/popular', '/last-added', '/random', '/video/fixture-video-25', '/login', '/signup']) {
+      await page.goto(path);
+      await expect(page.locator('footer').getByRole('link', { name: 'Gizlilik ve çerezler' })).toHaveAttribute('href', '/privacy');
+    }
+
+    await page.locator('footer').getByRole('link', { name: 'Gizlilik ve çerezler' }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Gizlilik ve çerez bildirimi' })).toBeVisible();
+    const notice = page.locator('article');
+    await expect(notice).toContainText('tepki_user_id');
+    await expect(notice).toContainText('30 gün');
+    await expect(notice).toContainText('365 gün');
+    await expect(notice).toContainText('Arama metni ham olarak gönderilir');
+    await expect(notice).toContainText('IP adresi');
+    await expect(notice).toContainText('kesin saklama süresi henüz doğrulanmamıştır');
+    await expect(notice.getByRole('link', { name: 'tepkiapp@gmail.com' })).toHaveAttribute('href', 'mailto:tepkiapp@gmail.com');
+
+    await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy and cookie notice' })).toBeVisible();
+    await expect(notice).toContainText('Search text is sent in raw form');
+    await expect(notice).toContainText('IP address');
+    await expect(notice).toContainText('event and service logs has not yet been verified');
+    for (const provider of ['Firebase', 'New Relic', 'X']) await expect(notice).toContainText(provider);
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      await expect(page.locator('footer').getByRole('link', { name: 'Privacy and cookies' })).toHaveAttribute('href', '/privacy');
+    }
+    await page.locator('footer').getByRole('link', { name: 'Privacy and cookies' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy and cookie notice' })).toBeVisible();
+  });
+
+  test('authentication footer does not crowd the form on short screens', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      const logo = await page.locator('a[href="/"]').first().boundingBox();
+      const card = await page.locator('.max-w-sm').first().boundingBox();
+      expect(logo).not.toBeNull();
+      expect(card).not.toBeNull();
+      expect(logo!.y + logo!.height, path).toBeLessThanOrEqual(card!.y);
+      await expect(page.locator('footer').getByRole('link', { name: 'Gizlilik ve çerezler' })).toBeVisible();
+    }
+  });
+
+  test('privacy and contact links meet contrast requirements in both themes', async ({ page }) => {
+    await page.goto('/privacy');
+    const luminance = (color: string) => {
+      const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+      if (!channels || channels.length !== 3) throw new Error(`Unexpected color: ${color}`);
+      const linear = channels.map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    for (const dark of [false, true]) {
+      await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark);
+      for (const selector of ['footer a[href="/privacy"]', 'article a[href^="mailto:"]']) {
+        const colors = await page.locator(selector).evaluate(element => ({
+          foreground: getComputedStyle(element).color,
+          background: getComputedStyle(document.body).backgroundColor,
+        }));
+        const values = [luminance(colors.foreground), luminance(colors.background)].sort((a, b) => b - a);
+        expect((values[0] + 0.05) / (values[1] + 0.05), `${selector}, ${dark ? 'dark' : 'light'}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   test('robots metadata route advertises the sitemap and protects app-only paths', async ({ request }) => {
     const response = await request.get('/robots.txt');
     expect(response.ok()).toBeTruthy();
@@ -149,7 +220,9 @@ test.describe('public pages', () => {
 
     const videoSitemapResponse = await request.get('/sitemaps/0');
     expect(videoSitemapResponse.ok()).toBeTruthy();
-    expect(await videoSitemapResponse.text()).toContain('/video/fixture-video-1');
+    const videoSitemap = await videoSitemapResponse.text();
+    expect(videoSitemap).toContain('/video/fixture-video-1');
+    expect(videoSitemap).toContain('https://tepki.social/privacy');
     expect((await request.get('/sitemaps/1')).status()).toBe(404);
   });
 
