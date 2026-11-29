@@ -929,6 +929,35 @@ test("download proxy preserves visitor forwarding through the server client", as
   }
 });
 
+test("visitor identity signs the ingress hop rather than a caller-selected address", () => {
+  const { createHmac } = require("node:crypto");
+  const forwarding = load(path.join("src", "lib", "backend-headers.ts"));
+  const previousSecret = process.env.BACKEND_VISITOR_SECRET;
+  const previousHops = process.env.BACKEND_TRUSTED_PROXY_HOPS;
+  const secret = "offline-test-visitor-secret-32-chars";
+  try {
+    process.env.BACKEND_VISITOR_SECRET = secret;
+    process.env.BACKEND_TRUSTED_PROXY_HOPS = "1";
+    const headers = forwarding.backendHeaders(new Headers({
+      "X-Forwarded-For": "1.1.1.1, 203.0.113.7",
+      "X-Tepki-Visitor-IP": "1.1.1.1",
+      "X-Tepki-Visitor-Signature": "forged",
+    }));
+    assert.equal(headers["X-Tepki-Visitor-IP"], "203.0.113.7");
+    assert.equal(headers["X-Tepki-Visitor-Signature"], createHmac("sha256", secret)
+      .update(`v1\n203.0.113.7\n${headers["X-Tepki-Visitor-Timestamp"]}`).digest("hex"));
+    process.env.BACKEND_TRUSTED_PROXY_HOPS = "0";
+    assert.throws(() => forwarding.backendHeaders(new Headers()), /trusted proxy hops/);
+    process.env.BACKEND_TRUSTED_PROXY_HOPS = "1";
+    assert.equal(forwarding.backendHeaders(new Headers({ "X-Forwarded-For": "invalid" }))["X-Tepki-Visitor-IP"], undefined);
+  } finally {
+    if (previousSecret === undefined) delete process.env.BACKEND_VISITOR_SECRET;
+    else process.env.BACKEND_VISITOR_SECRET = previousSecret;
+    if (previousHops === undefined) delete process.env.BACKEND_TRUSTED_PROXY_HOPS;
+    else process.env.BACKEND_TRUSTED_PROXY_HOPS = previousHops;
+  }
+});
+
 test("download proxy sends the upstream stream before it completes", async () => {
   const previousFetch = global.fetch;
   let upstream;

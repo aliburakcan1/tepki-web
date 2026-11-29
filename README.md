@@ -261,3 +261,15 @@ The web UI calls the service through server components and actions. Its public
 API routes are limited to downloads, click logging, and authenticated annotation
 requests; each page view sends a `page_view` click event without a separate
 activity action. The former public catalog proxy routes are no longer available.
+
+## Visitor identity for backend rate limits
+
+For coordinated service #22 rollout, configure server-only
+`BACKEND_VISITOR_SECRET` (at least 32 characters, matching service
+`VISITOR_IDENTITY_SECRET`) and `BACKEND_TRUSTED_PROXY_HOPS` (1-10).
+The hop count must match a verified ingress that appends/replaces the real
+visitor address in `X-Forwarded-For`; never trust a caller-supplied leftmost IP.
+Do not expose an origin that bypasses that ingress. Incoming visitor signatures
+are not forwarded: the server computes its own short-lived HMAC signature.
+No secret means the existing peer-based behavior remains. Never use a
+`NEXT_PUBLIC_` secret. Enable only after service support is deployed.
