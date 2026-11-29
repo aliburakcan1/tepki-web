@@ -22,11 +22,13 @@ function HomeContentInner({ query, children, trending, filters }: {
             <section className="text-center my-12 flex flex-col items-center gap-6">
                 <h1><Logo label={t.home.title} /><span className="sr-only"> — {t.home.heading}</span></h1>
                 <p className="text-muted-foreground max-w-2xl">{t.home.subtitle}</p>
-                <SearchHandler />
+                <div className="flex w-full max-w-2xl flex-col items-end gap-2 sm:flex-row sm:items-center">
+                    <SearchHandler />
+                    <SearchFilterControls filters={filters} />
+                </div>
             </section>
             
             <TagCloud />
-            <SearchFilterControls filters={filters} />
 
             {trending}
 

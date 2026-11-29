@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/language-provider";
 import { useAuth } from "@/context/auth-provider";
 import { filterHref } from "@/lib/search-filters";
+import { isTwitterUsername } from "@/lib/utils";
 
 interface VideoDetailHeaderProps {
     video: Video;
@@ -23,7 +24,7 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
 
             {/* Video Metadata */}
             <div className="flex flex-wrap gap-2 mb-4 text-sm text-muted-foreground">
-                {typeof video.author_username === 'string' && /^[A-Za-z0-9_]{1,15}(?![\s\S])/.test(video.author_username) && (
+                {isTwitterUsername(video.author_username) && (
                     <span>{t.videoDetail.sourceAccount}:{' '}
                         <a href={`https://x.com/${video.author_username}`} target="_blank" rel="noopener nofollow" className="hover:text-primary hover:underline transition-colors">
                             @{video.author_username}

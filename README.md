@@ -152,6 +152,11 @@ without a text query. Changing a filter resets `page`, preserving `query` and
 `sort`; reload, pagination and browser back/forward retain the URL state.
 Card/detail metadata links open category-specific filter URLs.
 
+Filters open from a compact button beside the search box (below it on narrow
+screens), with the active selection count visible even when closed. The panel
+fits the viewport, scrolls on short screens, and does not push the video feed
+down. Escape closes it and returns focus to the button.
+
 Each localized category offers a keyboard combobox: type to fetch public
 vocabulary lazily, use Arrow Up/Down and Enter to select, and Escape to close.
 People suggestions use canonical approved aliases and unique-video counts.
@@ -172,6 +177,18 @@ input, errors/retries, metadata links, mobile layout, EN/TR and open-popup
 accessibility in light/dark themes. Use `E2E_CONTROLLED_CATALOG=1`,
 `E2E_OFFLINE=1`, and the synthetic catalog fixture; no real accounts or writes
 are required.
+
+## Public video cards
+
+Public previews use X's video-only widget, not the full tweet. Cards retain the
+title, annotation links and actions; a valid `author_username` from the catalog
+adds a compact `@username` profile link below the title. Missing/invalid usernames
+are not inferred from the tweet URL. Admin annotation previews still show the
+full tweet. Lazy loading, the shared widget script, privacy mode, and explicit
+unavailable/timeout fallback links remain unchanged.
+
+The tag cloud pauses automatically on hover or keyboard focus, with no separate
+pause button. Reduced-motion preferences keep the tags stationary.
 
 ## Latest videos and public API limits
 

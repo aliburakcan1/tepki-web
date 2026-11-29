@@ -5,6 +5,41 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
+test("public previews render only video widgets while admin previews retain full tweets", async () => {
+  const previousWindow = global.window;
+  const calls = [];
+  const element = {};
+  global.window = {
+    setTimeout, clearTimeout,
+    twttr: { widgets: {
+      createVideo: async (...args) => { calls.push(["video", ...args]); return element; },
+      createTweet: async (...args) => { calls.push(["tweet", ...args]); return element; },
+    } },
+  };
+  try {
+    const { renderVideo, renderTweet } = load("src/lib/twitter-widgets.ts");
+    await renderVideo("123", element);
+    await renderTweet("456", element, { theme: "dark" });
+    assert.deepEqual(calls, [
+      ["video", "123", element, { dnt: true }],
+      ["tweet", "456", element, { theme: "dark", dnt: true }],
+    ]);
+    global.window.twttr.widgets.createVideo = async () => null;
+    await assert.rejects(renderVideo("789", element), /could not be rendered/);
+    assert.equal(calls.length, 2);
+  } finally {
+    global.window = previousWindow;
+  }
+});
+
+test("source handles reject malformed or missing usernames", () => {
+  const { isTwitterUsername } = load("src/lib/utils.ts");
+  for (const value of ["fixture_source", "User_123", "a"]) assert.equal(isTwitterUsername(value), true);
+  for (const value of [null, undefined, "", "bad/name", "@user", " user", "user\n", "a".repeat(16)]) {
+    assert.equal(isTwitterUsername(value), false);
+  }
+});
+
 test("click log proxy forwards the browser user agent only in its service header", async () => {
   const previousFetch = global.fetch;
   const previousApiBase = process.env.API_BASE_URL;
@@ -345,7 +380,7 @@ test("annotation links appear only for signed-in administrators", () => {
       "DropdownMenu", "DropdownMenuContent", "DropdownMenuItem", "DropdownMenuLabel",
       "DropdownMenuSeparator", "DropdownMenuTrigger",
     ].map(key => [key, wrapper])),
-    "@/lib/utils": { cn: () => "" },
+    "@/lib/utils": { cn: () => "", isTwitterUsername: load("src/lib/utils.ts").isTwitterUsername },
     "../logo": { Logo: () => null },
     "@/hooks/use-activity-logger": { useActivityLogger: () => ({ logClick() {} }) },
     "@/lib/constants": { CATEGORY_EMOJIS: {} },

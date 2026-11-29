@@ -4,8 +4,6 @@ import { Tag } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
-import { Button } from "./ui/button";
-import { Pause, Play } from "lucide-react";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
@@ -22,7 +20,6 @@ export function TagCloud() {
     const { t } = useLanguage();
     const router = useRouter();
     const { isPending, startTransition } = useNavigation();
-    const [paused, setPaused] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -98,19 +95,11 @@ export function TagCloud() {
 
     return (
         <div className="tag-cloud-container relative w-full overflow-hidden py-2 my-8 bg-card border-y" role="region" aria-label={t.home.tagCloud}>
-            {tags.length > 0 && (
-                <div className="relative z-20 mb-2 flex justify-end px-3 motion-reduce:hidden">
-                    <Button type="button" variant="outline" size="sm" aria-controls="tag-cloud-track" onClick={() => setPaused(!paused)}>
-                        {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-                        {paused ? t.home.resumeTags : t.home.pauseTags}
-                    </Button>
-                </div>
-            )}
             <div className="tag-cloud-fade absolute inset-0 pointer-events-none bg-gradient-to-r from-background via-transparent to-background z-10" />
              <div
                 id="tag-cloud-track"
                 className="tag-cloud-track flex gap-4 animate-scroll w-max"
-                style={{'--animation-duration': '20s', animationPlayState: paused ? 'paused' : undefined} as React.CSSProperties}
+                style={{'--animation-duration': '20s'} as React.CSSProperties}
             >
                 {tags.map((tag, index) => (
                     <button

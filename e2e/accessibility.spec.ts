@@ -61,27 +61,32 @@ test('search, navigation, language and sort have localized names', async ({ page
   await expect(page.getByRole('combobox', { name: 'Sort' })).toBeVisible();
 });
 
-test('tag animation can be paused and resumed with the keyboard', async ({ page }) => {
+test('tag animation pauses on hover and keyboard focus without an extra control', async ({ page }) => {
   await page.goto('/');
   const pause = page.getByRole('button', { name: /Etiket hareketini durdur|Pause moving tags/ });
-  await expect(pause).toBeVisible();
-  await tabUntilFocused(page, 'button[aria-controls="tag-cloud-track"]');
-  await page.keyboard.press('Enter');
+  await expect(pause).toHaveCount(0);
   const track = page.locator('#tag-cloud-track');
+  await page.getByRole('region', { name: 'Video etiketleri' }).hover();
   await expect(track).toHaveCSS('animation-play-state', 'paused');
-  await expect(page.getByRole('button', { name: /Etiket hareketini devam ettir|Resume moving tags/ })).toBeFocused();
-  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { level: 1 }).hover();
+  await expect(track).toHaveCSS('animation-play-state', 'running');
+  await tabUntilFocused(page, '#tag-cloud-track button');
+  await expect(track).toHaveCSS('animation-play-state', 'paused');
+  await page.getByRole('searchbox').focus();
   await expect(track).toHaveCSS('animation-play-state', 'running');
 });
 
 test.describe('touch controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('tag animation can be paused by touch', async ({ page }) => {
+  test('tags remain usable by touch without an extra pause button', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: /Etiket hareketini durdur|Pause moving tags/ }).tap();
-    await expect(page.locator('#tag-cloud-track')).toHaveCSS('animation-play-state', 'paused');
-    await expect(page.getByRole('button', { name: /Etiket hareketini devam ettir|Resume moving tags/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Etiket hareketini durdur|Pause moving tags/ })).toHaveCount(0);
+    const tag = page.getByRole('button', { name: /#fixture/ });
+    await page.getByRole('region', { name: 'Video etiketleri' }).scrollIntoViewIfNeeded();
+    const bounds = await tag.boundingBox();
+    await page.touchscreen.tap(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+    await expect(page).toHaveURL(/query=fixture/);
   });
 });
 
