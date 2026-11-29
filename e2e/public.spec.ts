@@ -464,6 +464,106 @@ test.describe('public pages', () => {
       && event.tweet_id === '1900000000000000025')).toBe(true);
   });
 
+  for (const path of ['/?query=fixture&utm_source=test', '/video/fixture-video-25?utm_source=test']) {
+    test(`clipboard denial offers the canonical URL on ${path}`, async ({ page }) => {
+      test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); } },
+        });
+      });
+      await page.goto(path);
+      await page.getByRole('button', { name: /Paylaş|Share video/ }).first().click();
+      await expect(page.getByText('Link kopyalanamadı', { exact: true })).toBeVisible();
+      await expect(page.getByText(`${new URL(page.url()).origin}/video/fixture-video-25`, { exact: true })).toBeVisible();
+      await expect(page.getByText('Link Kopyalandı!', { exact: true })).toHaveCount(0);
+    });
+  }
+
+  test('share waits for clipboard success and omits the current query string', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => new Promise<void>(resolve => {
+            sessionStorage.setItem('test-clipboard', text);
+            window.addEventListener('test-clipboard-release', () => resolve(), { once: true });
+          }),
+        },
+      });
+    });
+    await page.goto('/video/fixture-video-25?utm_source=test');
+    await page.getByRole('button', { name: /Paylaş|Share video/ }).first().click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test-clipboard')))
+      .toBe(`${new URL(page.url()).origin}/video/fixture-video-25`);
+    await expect(page.getByText('Link Kopyalandı!', { exact: true })).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-clipboard-release')));
+    await expect(page.getByText('Link Kopyalandı!', { exact: true })).toBeVisible();
+  });
+
+  for (const failure of ['404', '500', 'network']) {
+    test(`download ${failure} failure can be retried`, async ({ page }) => {
+      test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+      let attempts = 0;
+      await page.route('**/api/download?*', route => {
+        attempts += 1;
+        if (attempts === 1) {
+          return failure === 'network'
+            ? route.abort('failed')
+            : route.fulfill({ status: Number(failure), json: { error: 'Controlled failure' } });
+        }
+        return route.fulfill({
+          status: 200,
+          headers: { 'Content-Type': 'video/mp4', 'Content-Disposition': 'attachment; filename="retry.mp4"' },
+          body: 'retried video',
+        });
+      });
+      await page.goto('/video/fixture-video-25');
+      if (failure === '404') {
+        await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
+        await page.getByRole('menuitem', { name: /English/ }).click();
+      }
+      await page.getByRole('button', { name: /İndir|Download video/ }).first().click();
+      await expect(page.getByText(failure === '404' ? 'Download Failed' : 'İndirme Başarısız', { exact: true })).toBeVisible();
+      await expect(page.getByText(/^(İndirme başladı|Download started)$/)).toHaveCount(0);
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: failure === '404' ? 'Try again' : 'Tekrar dene' }).click(),
+      ]);
+      expect(attempts).toBe(2);
+      expect(download.suggestedFilename()).toBe('retry.mp4');
+      await expect(page.getByText(failure === '404' ? 'Download started' : 'İndirme başladı', { exact: true })).toBeVisible();
+    });
+  }
+
+  test('download remains pending until the response succeeds', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/download?*', async route => {
+      await pending;
+      await route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'video/mp4', 'Content-Disposition': 'attachment; filename="pending.mp4"' },
+        body: 'video',
+      });
+    });
+    try {
+      await page.goto('/');
+      await page.getByRole('button', { name: /İndir|Download video/ }).first().click();
+      await expect(page.getByText('İndirme başlatılıyor...', { exact: true })).toBeVisible();
+      await expect(page.getByText('İndirme başladı', { exact: true })).toHaveCount(0);
+      const download = page.waitForEvent('download');
+      release();
+      expect((await download).suggestedFilename()).toBe('pending.mp4');
+      await expect(page.getByText('İndirme başladı', { exact: true })).toBeVisible();
+    } finally {
+      release();
+    }
+  });
+
   test('video detail links only a valid source account', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/video/fixture-video-25');

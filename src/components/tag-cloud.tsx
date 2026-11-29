@@ -8,22 +8,33 @@ import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
 import { useLanguage } from "@/context/language-provider";
+import { SectionError } from "@/components/section-error";
 
 
 export function TagCloud() {
     const [tags, setTags] = useState<Tag[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [hasError, setHasError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const { logClick } = useActivityLogger();
     const { t } = useLanguage();
     const router = useRouter();
     const { isPending, startTransition } = useNavigation();
 
     useEffect(() => {
+        let active = true;
         getTagsAction().then((data: Tag[]) => {
+            if (!active) return;
             setTags(data);
             setIsLoading(false);
+            setHasError(false);
+        }).catch(() => {
+            if (!active) return;
+            setHasError(true);
+            setIsLoading(false);
         });
-    }, []);
+        return () => { active = false; };
+    }, [attempt]);
 
     const getFontSize = (count: number, maxCount: number) => {
         const minSize = 0.875;
@@ -47,6 +58,21 @@ export function TagCloud() {
                 </div>
             </div>
         )
+    }
+
+    if (hasError) {
+        return (
+            <div role="region" aria-label={t.home.tagCloud}>
+                <SectionError message={t.errors.tagsFailed} onRetry={() => {
+                    setIsLoading(true);
+                    setAttempt(value => value + 1);
+                }} />
+            </div>
+        );
+    }
+
+    if (tags.length === 0) {
+        return <div role="region" aria-label={t.home.tagCloud} className="my-8 text-center text-muted-foreground">{t.home.noTags}</div>;
     }
 
     const maxCount = Math.max(...tags.map(t => t.count), 0);

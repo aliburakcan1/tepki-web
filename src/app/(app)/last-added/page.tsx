@@ -1,4 +1,4 @@
-import { VideoGrid } from "@/components/video-grid";
+import { EmptyVideoState, VideoGrid } from "@/components/video-grid";
 import { VideoCard } from "@/components/video-card";
 import { VideoSkeleton } from "@/components/twitter-video-embed";
 import { getLastAddedVideos } from "@/lib/api-server";
@@ -62,11 +62,7 @@ async function StreamingLastAddedGrid({ page }: { page: number }) {
     const { videos } = await getCachedLastAddedVideos(page);
     
     if (videos.length === 0) {
-        return (
-            <div className="text-center py-16 animate-in fade-in duration-500">
-                <p className="text-xl text-muted-foreground">No videos found</p>
-            </div>
-        );
+        return <EmptyVideoState />;
     }
     
     return (

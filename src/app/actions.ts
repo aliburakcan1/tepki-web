@@ -3,6 +3,7 @@
 import { 
   getDownloadLink, 
   getPopularVideos, 
+  getTrendingVideos,
   getVideoDetails,
   getRandomVideo,
   getTags,
@@ -12,6 +13,10 @@ import type { ClickEventPayload } from '@/lib/types';
 
 export async function getPopularVideosAction(days: number, limit: number = 12, period?: 'year') {
   return await getPopularVideos(days, limit, period);
+}
+
+export async function getTrendingVideosAction() {
+  return await getTrendingVideos(12);
 }
 
 export async function getVideoDetailsAction(tweetId: string) {

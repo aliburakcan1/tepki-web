@@ -21,27 +21,22 @@ export async function generateMetadata({ params }: VideoPageProps): Promise<Meta
         notFound();
     }
 
+    const description = video.description || `Tepki'de ${video.title} videosunu izle.`;
     return {
         title: video.title,
-        description: video.description && video.description !== 'No description available.'
-            ? video.description
-            : `Tepki'de ${video.title} videosunu izle.`,
+        description,
         alternates: {
             canonical: `/video/${createVideoSlug(video.title)}`,
         },
         openGraph: {
             type: 'website',
             title: video.title,
-            description: video.description && video.description !== 'No description available.'
-                ? video.description
-                : `Tepki'de ${video.title} videosunu izle.`,
+            description,
         },
         twitter: {
             card: 'summary_large_image',
             title: video.title,
-            description: video.description && video.description !== 'No description available.'
-                ? video.description
-                : `Tepki'de ${video.title} videosunu izle.`,
+            description,
         },
     };
 }

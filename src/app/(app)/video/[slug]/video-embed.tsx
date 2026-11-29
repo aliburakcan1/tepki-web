@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { TwitterVideoEmbedMemo } from "@/components/twitter-video-embed";
 import { useLanguage } from "@/context/language-provider";
 import { useFavorites } from "@/hooks/use-favorites";
-import { useToast } from "@/hooks/use-toast";
+import { useVideoActions } from "@/hooks/use-video-actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { Download, Heart, Share2 } from "lucide-react";
-import { cn, createVideoSlug } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { Video } from "@/lib/types";
 
 interface VideoEmbedProps {
@@ -18,43 +18,8 @@ interface VideoEmbedProps {
 export function VideoEmbed({ video }: VideoEmbedProps) {
     const { t } = useLanguage();
     const { isFavorite, favoritesPending, toggleFavorite } = useFavorites();
-    const { toast } = useToast();
     const { logClick } = useActivityLogger();
-
-    const handleShare = () => {
-        logClick('share_click', video.tweet_id, {
-            source: 'video_detail',
-        });
-        const videoUrl = `${window.location.origin}/video/${createVideoSlug(video.title)}`;
-        navigator.clipboard.writeText(videoUrl);
-        toast({
-            title: t.videoCard.linkCopied,
-            description: t.videoCard.linkCopiedDesc,
-        });
-    };
-
-    const handleDownload = async () => {
-        logClick('download_click', video.tweet_id, {
-            source: 'video_detail',
-        });
-        toast({
-            title: t.videoCard.generatingDownload,
-            description: t.videoCard.pleaseWait,
-        });
-
-        const downloadUrl = `/api/download?id=${encodeURIComponent(video.tweet_id)}&title=${encodeURIComponent(video.title)}`;
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.download = '';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        toast({
-            title: t.videoCard.downloadReady,
-            description: t.videoCard.downloadReadyDesc,
-        });
-    };
+    const { handleShare, handleDownload } = useVideoActions(video, { source: 'video_detail' });
 
     const handleFavoriteClick = () => {
         logClick('favorite_click', video.tweet_id, {

@@ -7,7 +7,7 @@ import { TwitterVideoEmbedMemo } from "./twitter-video-embed";
 import { Button } from "./ui/button";
 import { Download, Heart, Info, Share2 } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
-import { useToast } from "@/hooks/use-toast";
+import { useVideoActions } from "@/hooks/use-video-actions";
 import { useLanguage } from "@/context/language-provider";
 import Link from "next/link";
 import { cn, createVideoSlug } from "@/lib/utils";
@@ -23,78 +23,34 @@ import {
 } from "@/components/ui/alert-dialog"
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { startTransition, useEffect, useState } from "react";
-import { getDownloadLinkAction, getVideoDetailsAction } from "@/app/actions";
+import { getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
+import { SectionError } from "@/components/section-error";
 
 
 export function VideoCard({ video, position }: { video: Video, position?: number }) {
     const { isFavorite, toggleFavorite } = useFavorites();
-    const { toast } = useToast();
     const { t } = useLanguage();
     const { logClick } = useActivityLogger();
+    const { handleShare, handleDownload } = useVideoActions(video, { source: 'video_card', position });
     const [fullVideoDetails, setFullVideoDetails] = useState<Video | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+    const [detailsError, setDetailsError] = useState(false);
 
     useEffect(() => {
         startTransition(() => {
             setFullVideoDetails(null);
             setIsLoadingDetails(false);
+            setDetailsError(false);
         });
     }, [video.tweet_id]);
-
-    const handleShare = () => {
-        logClick('share_click', video.tweet_id, {
-            source: 'video_card',
-            position
-        });
-        const videoUrl = `${window.location.origin}/video/${createVideoSlug(video.title)}`;
-        navigator.clipboard.writeText(videoUrl);
-        toast({
-            title: t.videoCard.linkCopied,
-            description: t.videoCard.linkCopiedDesc,
-        });
-    };
-
-    const handleDownload = async () => {
-        logClick('download_click', video.tweet_id, {
-            source: 'video_card',
-            position
-        });
-        toast({
-            title: t.videoCard.generatingDownload,
-            description: t.videoCard.pleaseWait,
-        });
-
-        // Use the proxy route to download the video, bypassing Twitter's referrer check
-        const downloadUrl = `/api/download?id=${encodeURIComponent(video.tweet_id)}&title=${encodeURIComponent(video.title)}`;
-
-        // Create a temporary anchor element to trigger the download
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.download = ''; // Let the server set the filename via Content-Disposition
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        toast({
-            title: t.videoCard.downloadReady,
-            description: t.videoCard.downloadReadyDesc,
-        });
-    }
 
     const handleInfoClick = async () => {
         logClick('info_click', video.tweet_id, {
             source: 'video_card',
             position
         });
-        if (!fullVideoDetails && !isLoadingDetails) {
-            setIsLoadingDetails(true);
-            const details = await getVideoDetailsAction(video.tweet_id);
-            if (details) {
-                setFullVideoDetails(details);
-            }
-            setIsLoadingDetails(false);
-        }
+        await loadDetails();
     }
 
     const displayVideo = fullVideoDetails || video;
@@ -113,6 +69,21 @@ export function VideoCard({ video, position }: { video: Video, position?: number
             source: 'video_card',
             position
         });
+    };
+
+    const loadDetails = async () => {
+        if (!fullVideoDetails && !isLoadingDetails) {
+            setIsLoadingDetails(true);
+            setDetailsError(false);
+            try {
+                const details = await getVideoDetailsAction(video.tweet_id);
+                setFullVideoDetails(details);
+            } catch {
+                setDetailsError(true);
+            } finally {
+                setIsLoadingDetails(false);
+            }
+        }
     };
 
     return (
@@ -150,6 +121,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                     <div>
                                         {isLoadingDetails ? (
                                             <div className="mt-4 text-sm text-muted-foreground">{t.videoCard.loadingDetails}</div>
+                                        ) : detailsError ? (
+                                            <SectionError message={t.errors.detailsFailed} onRetry={() => void loadDetails()} />
                                         ) : (
                                             <div className="mt-4 text-sm space-y-2">
                                                 {displayVideo.people && Array.isArray(displayVideo.people) && displayVideo.people.filter(p => p !== '-').length > 0 && (
