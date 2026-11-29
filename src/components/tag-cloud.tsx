@@ -4,22 +4,22 @@ import { Tag } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "./ui/skeleton";
+import { Button } from "./ui/button";
+import { Pause, Play } from "lucide-react";
 import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
 import { useLanguage } from "@/context/language-provider";
-import { Button } from "./ui/button";
-import { Pause, Play } from "lucide-react";
 
 
 export function TagCloud() {
     const [tags, setTags] = useState<Tag[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [paused, setPaused] = useState(false);
     const { logClick } = useActivityLogger();
     const { t } = useLanguage();
     const router = useRouter();
     const { isPending, startTransition } = useNavigation();
+    const [paused, setPaused] = useState(false);
 
     useEffect(() => {
         getTagsAction().then((data: Tag[]) => {
