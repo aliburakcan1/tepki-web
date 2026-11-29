@@ -93,7 +93,10 @@ export default function FavoritesPage() {
         getFavoriteVideos().then(favVideos => {
             if (!active) return;
             setVideos(favVideos);
-            setIsFetching(false);
+        }).catch(() => {
+            if (active) setVideos([]);
+        }).finally(() => {
+            if (active) setIsFetching(false);
         });
         return () => { active = false; };
     }, [user, favoritesLoaded, getFavoriteVideos]);

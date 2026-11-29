@@ -161,7 +161,7 @@ export const useFavorites = () => {
     if (!user) return [];
     
     const allFavs = await Promise.all(
-        favoriteIds.map(id => getVideoDetailsAction(id))
+        favoriteIds.map(id => getVideoDetailsAction(id).catch(() => null))
     );
     return allFavs.filter(Boolean) as Video[];
   }, [user, favoriteIds]);
