@@ -382,6 +382,8 @@ test.describe('public pages', () => {
     const embeds = page.locator('[data-x-embed]');
     await expect(embeds).toHaveCount(12);
     const frames = page.locator('iframe[title="Controlled X preview"]');
+    await page.waitForLoadState('networkidle');
+    await embeds.first().scrollIntoViewIfNeeded();
     await expect.poll(() => frames.count()).toBeGreaterThan(0);
     expect(await frames.count()).toBeLessThan(12);
     await embeds.last().scrollIntoViewIfNeeded();
