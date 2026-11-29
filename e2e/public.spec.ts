@@ -132,6 +132,39 @@ test.describe('public pages', () => {
     await expect(page.locator('footer')).toContainText('12,345 annotations');
   });
 
+  test('saved English hydrates the privacy page and streamed footer without hydration errors', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const hydrationErrors: string[] = [];
+    page.on('pageerror', error => {
+      if (/hydration failed|react error #418/i.test(error.message)) hydrationErrors.push(error.message);
+    });
+    await page.addInitScript(() => localStorage.setItem('language', 'en'));
+    await page.setExtraHTTPHeaders({ 'Cache-Control': 'no-cache' });
+
+    await page.goto('/privacy', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy and cookie notice' })).toBeVisible();
+    await expect(page.locator('footer')).toContainText('12,345 annotations');
+    expect(hydrationErrors).toEqual([]);
+  });
+
+  test('language changes synchronize the privacy page and footer between tabs', async ({ page, context }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const otherPage = await context.newPage();
+    await page.goto('/privacy');
+    await otherPage.goto('/privacy');
+
+    await page.getByRole('button', { name: /Dil: Türkçe|Language: Türkçe/ }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect(otherPage.getByRole('heading', { level: 1, name: 'Privacy and cookie notice' })).toBeVisible();
+    await expect(otherPage.locator('footer')).toContainText('12,345 annotations');
+
+    await otherPage.getByRole('button', { name: /Language: English/ }).click();
+    await otherPage.getByRole('menuitem', { name: /Türkçe/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Gizlilik ve çerez bildirimi' })).toBeVisible();
+    await expect(page.locator('footer')).toContainText('12.345 etiketli kayıt');
+  });
+
   test('privacy notice is linked from public and authentication footers', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     for (const path of ['/', '/popular', '/last-added', '/random', '/video/fixture-video-25', '/login', '/signup']) {
