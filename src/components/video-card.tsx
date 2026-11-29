@@ -85,27 +85,12 @@ export function VideoCard({ video, position }: { video: Video, position?: number
         });
     }
 
-    const loadDetails = async () => {
-        if (!fullVideoDetails && !isLoadingDetails) {
-            setIsLoadingDetails(true);
-            setDetailsError(false);
-            try {
-                const details = await getVideoDetailsAction(video.tweet_id);
-                setFullVideoDetails(details);
-            } catch {
-                setDetailsError(true);
-            } finally {
-                setIsLoadingDetails(false);
-            }
-        }
-    };
-
-    const handleInfoClick = () => {
+    const handleInfoClick = async () => {
         logClick('info_click', video.tweet_id, {
             source: 'video_card',
             position
         });
-        void loadDetails();
+        await loadDetails();
     }
 
     const displayVideo = fullVideoDetails || video;
@@ -124,6 +109,21 @@ export function VideoCard({ video, position }: { video: Video, position?: number
             source: 'video_card',
             position
         });
+    };
+
+    const loadDetails = async () => {
+        if (!fullVideoDetails && !isLoadingDetails) {
+            setIsLoadingDetails(true);
+            setDetailsError(false);
+            try {
+                const details = await getVideoDetailsAction(video.tweet_id);
+                setFullVideoDetails(details);
+            } catch {
+                setDetailsError(true);
+            } finally {
+                setIsLoadingDetails(false);
+            }
+        }
     };
 
     return (
