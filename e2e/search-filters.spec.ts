@@ -1,0 +1,150 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from './fixtures/offline';
+import type { APIRequestContext } from '@playwright/test';
+
+const fixture = `http://127.0.0.1:${process.env.E2E_CATALOG_PORT || '8127'}`;
+const cards = 'a[href^="/video/"]';
+
+async function captured(request: APIRequestContext, session: string, expected: object) {
+  await expect.poll(async () => (await request.get(
+    `${fixture}/__fixture__/search-request?session=${encodeURIComponent(session)}`,
+  )).json()).toEqual(expected);
+}
+
+test.describe('shareable search filters', () => {
+  test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+  let session: string;
+  test.beforeEach(async ({ context, baseURL }, info) => {
+    session = `filters-${info.title.replace(/\W/g, '-')}`;
+    await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL! }]);
+  });
+
+  test('direct multi-value URL survives pagination, reload, sorting and history', async ({ page, request }) => {
+    await page.goto('/?query=fixture&sort=newest&page=2&people=Ada&people=Grace');
+    await expect(page.locator(cards)).toHaveCount(12);
+    await captured(request, session, {
+      query: 'fixture', page: 2, limit: 12, sort: 'newest', filters: { people: ['Ada', 'Grace'] },
+    });
+    await expect(page.getByRole('button', { name: 'Filtreyi kaldır: Ada' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sonraki', exact: true }).click();
+    await expect(page).toHaveURL(/page=3/);
+    await expect(page.locator(cards)).toHaveCount(1);
+    await page.goBack();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(page.locator(cards)).toHaveCount(12);
+    await page.goForward();
+    await expect(page.locator(cards)).toHaveCount(1);
+    await page.reload();
+    await expect(page.locator(cards)).toHaveCount(1);
+    await page.getByRole('combobox', { name: 'Sıralama' }).selectOption('popular');
+    await expect(page.locator(cards)).toHaveCount(12);
+    const params = new URL(page.url()).searchParams;
+    expect(params.has('page')).toBe(false);
+    expect(params.getAll('people')).toEqual(['Ada', 'Grace']);
+    await captured(request, session, {
+      query: 'fixture', page: 1, limit: 12, sort: 'popular', filters: { people: ['Ada', 'Grace'] },
+    });
+  });
+
+  test('keyboard typeahead selects canonical aliases and query edits preserve filters', async ({ page, request }) => {
+    await page.goto('/?query=fixture&page=3&sort=popular');
+    await page.waitForLoadState('networkidle');
+    const input = page.getByRole('combobox', { name: 'İnsanlar', exact: true });
+    await input.fill('char');
+    await expect(page.getByRole('option', { name: 'Ada (20)' })).toBeVisible();
+    await input.press('ArrowDown');
+    await input.press('Enter');
+    await expect(page.getByRole('button', { name: 'Filtreyi kaldır: Ada' })).toBeVisible();
+    await captured(request, session, {
+      query: 'fixture', page: 1, limit: 12, sort: 'popular', filters: { people: ['Ada'] },
+    });
+    const search = page.getByRole('searchbox', { name: 'Video ara' });
+    await search.fill('another query');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/query=another/);
+    expect(new URL(page.url()).searchParams.get('people')).toBe('Ada');
+    await page.getByRole('button', { name: 'Filtreyi kaldır: Ada' }).click();
+    await expect(page.getByRole('button', { name: 'Filtreyi kaldır: Ada' })).toHaveCount(0);
+    const params = new URL(page.url()).searchParams;
+    expect(params.get('query')).toBe('another query');
+    expect(params.get('sort')).toBe('popular');
+    expect(params.has('people')).toBe(false);
+  });
+
+  test('empty and malformed filtered URLs offer clearing without dropping query or sort', async ({ page }) => {
+    await page.goto('/?query=fixture&sort=newest&people=Unknown');
+    await expect(page.getByText('Bu filtrelerle eşleşen video bulunamadı.')).toBeVisible();
+    await expect(page.getByText('İçerik yüklenemedi. Lütfen tekrar deneyin.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Filtreleri temizle' }).last().click();
+    await expect(page.locator(cards)).toHaveCount(12);
+    expect(new URL(page.url()).searchParams.get('sort')).toBe('newest');
+    expect(new URL(page.url()).searchParams.get('query')).toBe('fixture');
+    await page.goto(`/?query=fixture&sort=popular&${Array(6).fill('people=Ada').join('&')}`);
+    await expect(page.getByRole('alert').filter({ hasText: 'URL’deki filtreler geçersiz.' })).toBeVisible();
+    await expect(page.locator(cards)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
+    await expect(page.locator(cards)).toHaveCount(12);
+    expect(new URL(page.url()).searchParams.get('sort')).toBe('popular');
+  });
+
+  test('filtered service failures do not become empty results and retry fetches fresh data', async ({ page, request }) => {
+    expect((await request.post(`${fixture}/__fixture__/fail-next`, {
+      data: { session, endpoint: '/api/videos', status: 503 },
+    })).ok()).toBe(true);
+    await page.goto('/?people=Ada');
+    await expect(page.getByText('İçerik yüklenemedi. Lütfen tekrar deneyin.')).toBeVisible();
+    await expect(page.getByText('Bu filtrelerle eşleşen video bulunamadı.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Tekrar dene', exact: true }).click();
+    await expect(page.locator(cards)).toHaveCount(12);
+    await captured(request, session, {
+      query: '', page: 1, limit: 12, sort: 'relevance', filters: { people: ['Ada'] },
+    });
+  });
+
+  test('vocabulary errors have a usable retry instead of no-label fallback', async ({ page, request }) => {
+    expect((await request.post(`${fixture}/__fixture__/fail-next`, {
+      data: { session, endpoint: '/api/filter-vocabulary', status: 429 },
+    })).ok()).toBe(true);
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('combobox', { name: 'İnsanlar', exact: true }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'Filtre etiketleri yüklenemedi.' });
+    await expect(alert).toBeVisible();
+    await expect(page.getByText('Eşleşen etiket yok.')).toHaveCount(0);
+    await alert.getByRole('button', { name: 'Tekrar dene' }).click();
+    await expect(page.getByRole('option', { name: 'Ada (20)' })).toBeVisible();
+  });
+
+  test('metadata links, localized groups, mobile layout and open typeahead are accessible', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/video/fixture-video-24');
+    await expect(page.getByRole('link', { name: 'First show', exact: true })).toHaveAttribute('href', '/?program=First+show');
+    await page.getByRole('link', { name: 'First show', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Filtreyi kaldır: First show' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.goto('/?people=Ada');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Dil: Türkçe' }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect(page.getByRole('region', { name: 'Search filters' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove filter: Ada' })).toBeVisible();
+    const people = page.getByRole('combobox', { name: 'People', exact: true });
+    await expect(people).toBeVisible();
+    await page.getByRole('combobox', { name: 'Program', exact: true }).fill('First');
+    await expect(page.getByRole('option', { name: /First show/ })).toBeVisible();
+    for (const dark of [false, true]) {
+      await page.evaluate(async value => {
+        document.documentElement.classList.toggle('dark', value);
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await Promise.allSettled(document.getAnimations().filter(animation =>
+          animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished));
+      }, dark);
+      const result = await new AxeBuilder({ page }).analyze();
+      expect(result.violations.filter(violation => ['serious', 'critical'].includes(violation.impact ?? ''))
+        .map(violation => ({ id: violation.id, targets: violation.nodes.map(node => node.target) }))).toEqual([]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});

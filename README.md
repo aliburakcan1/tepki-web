@@ -143,6 +143,36 @@ The same alias names are used; relevance keeps its existing keyword order (there
 is no hybrid score to blend), while Newest/Popular sort all active keyword matches
 by publication/insertion time or views. Deploy the service before this UI.
 
+## Shareable search filters
+
+Home search accepts repeated `people`, `program` and `sport` URL parameters,
+for example `/?people=Ada&people=Grace&program=Show&sort=newest`.
+Values within a category are OR-ed; categories are AND-ed. Filters can browse
+without a text query. Changing a filter resets `page`, preserving `query` and
+`sort`; reload, pagination and browser back/forward retain the URL state.
+Card/detail metadata links open category-specific filter URLs.
+
+Each localized category offers a keyboard combobox: type to fetch public
+vocabulary lazily, use Arrow Up/Down and Enter to select, and Escape to close.
+People suggestions use canonical approved aliases and unique-video counts.
+Selected chips are individually removable; clear preserves the query/sort.
+The API permits five values per category and 100 characters per value.
+Malformed URL filters show an explicit localized alert, never an unfiltered
+fallback. Loading, vocabulary errors with retry, empty filtered results, service
+errors with fresh server retry, and exact/candidate result totals are distinct.
+
+Deploy and explicitly enable companion service #24 before this UI. Its filter
+flag defaults off and Qdrant payload/index backfill is a separately approved
+operator action, not a side effect of deploying this frontend. Missing Qdrant
+filter coverage uses the service's explicit MongoDB fallback.
+
+Validation adds URL/API-shape unit tests and controlled
+`e2e/search-filters.spec.ts` browser coverage for URL state, aliases, keyboard
+input, errors/retries, metadata links, mobile layout, EN/TR and open-popup
+accessibility in light/dark themes. Use `E2E_CONTROLLED_CATALOG=1`,
+`E2E_OFFLINE=1`, and the synthetic catalog fixture; no real accounts or writes
+are required.
+
 ## Latest videos and public API limits
 
 `/last-added?page=N` uses the backend's explicit `has_more` flag for Next/Previous

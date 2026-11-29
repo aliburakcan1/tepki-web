@@ -7,9 +7,15 @@ import {
   getVideoDetails,
   getRandomVideo,
   getTags,
+  getFilterVocabulary,
   logClick
 } from '@/lib/api-server';
 import type { ClickEventPayload } from '@/lib/types';
+import type { FilterField } from '@/lib/search-filters';
+
+export async function getFilterVocabularyAction(field: FilterField, query: string = '') {
+  return await getFilterVocabulary(field, query);
+}
 
 export async function getPopularVideosAction(days: number, limit: number = 12, period?: 'year') {
   return await getPopularVideos(days, limit, period);

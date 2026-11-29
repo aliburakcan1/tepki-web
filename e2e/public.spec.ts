@@ -619,7 +619,8 @@ test.describe('public pages', () => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/video/fixture-video-24');
     for (const value of ['First show', 'Second show', 'Painting', 'Theatre']) {
-      await expect(page.getByRole('link', { name: value, exact: true })).toHaveAttribute('href', `/?query=${encodeURIComponent(value)}`);
+      const href = value.endsWith('show') ? `/?program=${encodeURIComponent(value).replaceAll('%20', '+')}` : `/?query=${encodeURIComponent(value)}`;
+      await expect(page.getByRole('link', { name: value, exact: true })).toHaveAttribute('href', href);
     }
     await page.goto('/video/fixture-video-23');
     await expect(page.getByRole('link', { name: 'Legacy show', exact: true })).toBeVisible();

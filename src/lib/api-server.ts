@@ -7,6 +7,7 @@ import { cookies, headers as requestHeaders } from 'next/headers';
 import { videoLabels } from './video-labels';
 import type { SearchSort } from './search-sort';
 import { backendHeaders } from './backend-headers';
+import { FILTER_FIELDS, type FilterField, type FilterVocabulary, type SearchFilters } from './search-filters';
 import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -106,10 +107,10 @@ function transformVideo(apiVideo: any): Video {
   };
 }
 
-export const searchVideos = async (query: string, page: number = 1, limit: number = 12, sort: SearchSort = 'relevance'): Promise<SearchVideoResult> => {
+export const searchVideos = async (query: string, page: number = 1, limit: number = 12, sort: SearchSort = 'relevance', filters: SearchFilters = {}): Promise<SearchVideoResult> => {
   const response: VideoResponse | null = await fetchFromBackend('/api/videos', {
     method: 'POST',
-    body: JSON.stringify({ query, page, limit, sort }),
+    body: JSON.stringify({ query, page, limit, sort, ...(Object.keys(filters).length ? { filters } : {}) }),
   });
   if (!response || !Array.isArray(response.videos) || typeof response.total !== 'number') {
     throw new Error('Video search failed');
@@ -130,6 +131,36 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
     fallback_used: response.fallback_used === true,
     candidate_limit: response.candidate_limit,
   };
+};
+
+export const getFilterVocabulary = async (
+  field: FilterField, query: string = '', page: number = 1,
+): Promise<FilterVocabulary> => {
+  if (!FILTER_FIELDS.includes(field) || typeof query !== 'string' || query.length > 100 || !Number.isInteger(page) || page < 1) {
+    throw new Error('Invalid filter vocabulary request');
+  }
+  const params = new URLSearchParams({ field, q: query, page: String(page), limit: '20' });
+  const response: unknown = await fetchFromBackend(`/api/filter-vocabulary?${params}`, {
+    method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS),
+  });
+  if (!response || typeof response !== 'object'
+    || !('field' in response) || response.field !== field
+    || !('total' in response) || typeof response.total !== 'number' || !Number.isInteger(response.total) || response.total < 0
+    || !('has_more' in response) || typeof response.has_more !== 'boolean'
+    || !('items' in response) || !Array.isArray(response.items)) {
+    throw new Error('Filter vocabulary request failed');
+  }
+  const items: FilterVocabulary['items'] = [];
+  for (const value of response.items) {
+    const item: unknown = value;
+    if (!item || typeof item !== 'object'
+      || !('value' in item) || typeof item.value !== 'string' || !item.value.trim() || item.value.length > 100
+      || !('count' in item) || typeof item.count !== 'number' || !Number.isInteger(item.count) || item.count < 1) {
+      throw new Error('Invalid filter vocabulary response');
+    }
+    items.push({ value: item.value, count: item.count });
+  }
+  return { field, items, total: response.total, has_more: response.has_more };
 };
 
 export const getPopularVideos = async (days: number = 7, limit: number = 12, period?: 'year'): Promise<Video[]> => {
