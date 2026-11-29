@@ -23,6 +23,8 @@ export function ClearSearchFiltersButton() {
   }}>{t.filters.clear}</Button>;
 }
 
+const MIN_SUGGESTION_CHARS = 3;
+
 function FilterPicker({ field, selected, add, remove }: {
   field: FilterField; selected: string[];
   add: (value: string) => void; remove: (value: string) => void;
@@ -36,13 +38,14 @@ function FilterPicker({ field, selected, add, remove }: {
   const [activeIndex, setActiveIndex] = useState(-1);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; data: FilterVocabulary | null } | null>(null);
+  const ready = [...input.trim()].length >= MIN_SUGGESTION_CHARS;
   const key = `${field}:${input}:${retry}`;
-  const current = result?.key === key ? result : null;
+  const current = ready && result?.key === key ? result : null;
   const items = current?.data?.items.filter(item => !selected.some(value =>
     value.toLowerCase() === item.value.toLowerCase())) ?? [];
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || !ready) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       getFilterVocabularyAction(field, input).then(data => {
@@ -53,7 +56,7 @@ function FilterPicker({ field, selected, add, remove }: {
       });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [field, input, key, expanded]);
+  }, [field, input, key, expanded, ready]);
 
   const choose = (value: string) => {
     add(value);
@@ -85,7 +88,8 @@ function FilterPicker({ field, selected, add, remove }: {
         }
       }} />
     {expanded && <div className="mt-1 max-h-64 overflow-auto rounded-md border bg-popover p-2 shadow-md">
-      {!current && <p role="status" className="text-sm">{t.filters.loading}</p>}
+      {!ready && <p role="status" className="text-sm text-muted-foreground">{t.filters.minChars}</p>}
+      {ready && !current && <p role="status" className="text-sm">{t.filters.loading}</p>}
       {current && !current.data && <div onMouseDown={event => event.preventDefault()}>
         <SectionError message={t.filters.unavailable} onRetry={() => {
         inputRef.current?.focus(); setRetry(value => value + 1); setExpanded(true);
