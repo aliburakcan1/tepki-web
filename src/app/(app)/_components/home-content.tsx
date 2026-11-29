@@ -19,7 +19,7 @@ function HomeContentInner({ query, page, children, trending }: {
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8">
             <section className="text-center my-12 flex flex-col items-center gap-6">
-                <h1><Logo label={t.home.title} /></h1>
+                <h1><Logo label={t.home.title} /><span className="sr-only"> — {t.home.heading}</span></h1>
                 <p className="text-muted-foreground max-w-2xl">{t.home.subtitle}</p>
                 <SearchHandler />
             </section>

@@ -52,7 +52,7 @@ export function Header() {
                             href={link.href}
                             className={cn(
                                 "text-xl p-2 transition-colors hover:text-primary",
-                                pathname === link.href ? "text-primary" : "text-foreground/60"
+                                pathname === link.href ? "text-primary" : "text-muted-foreground"
                             )}
                             onClick={() => handleNavClick(link.label)}
                             aria-label={link.label}
@@ -66,7 +66,7 @@ export function Header() {
                             href="/favorites"
                             className={cn(
                                 "text-xl p-2 transition-colors hover:text-primary",
-                                pathname === "/favorites" ? "text-primary" : "text-foreground/60"
+                                pathname === "/favorites" ? "text-primary" : "text-muted-foreground"
                             )}
                             onClick={() => handleNavClick(t.header.favorites)}
                             aria-label={t.header.favorites}
@@ -85,7 +85,7 @@ export function Header() {
                             href={link.href}
                             className={cn(
                                 "transition-colors hover:text-primary",
-                                pathname === link.href ? "text-primary" : "text-foreground/60"
+                                pathname === link.href ? "text-primary" : "text-muted-foreground"
                             )}
                             onClick={() => handleNavClick(link.label)}
                             aria-current={pathname === link.href ? "page" : undefined}
@@ -98,7 +98,7 @@ export function Header() {
                             href="/favorites"
                             className={cn(
                                 "transition-colors hover:text-primary",
-                                pathname === "/favorites" ? "text-primary" : "text-foreground/60"
+                                pathname === "/favorites" ? "text-primary" : "text-muted-foreground"
                             )}
                             onClick={() => handleNavClick(t.header.favorites)}
                             aria-current={pathname === "/favorites" ? "page" : undefined}

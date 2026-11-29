@@ -124,7 +124,7 @@ export default function LoginPage() {
                 </Form>
                 <div className="mt-4 text-center text-sm">
                     {t.login.noAccount}{' '}
-                    <Link href="/signup" className="underline text-primary hover:text-primary/80">
+                    <Link href="/signup" className="underline text-primary hover:decoration-2">
                         {t.login.signUpLink}
                     </Link>
                 </div>
