@@ -830,3 +830,42 @@ test("download proxy preserves visitor forwarding through the server client", as
     else process.env.API_BASE_URL = previousApiBase;
   }
 });
+
+test("download proxy sends the upstream stream before it completes", async () => {
+  const previousFetch = global.fetch;
+  let upstream;
+  let closed = false;
+  const body = new ReadableStream({
+    start(controller) { upstream = controller; },
+  });
+  global.fetch = async () => new Response(body, {
+    headers: { "Content-Type": "video/mp4", "Content-Length": "5" },
+  });
+  try {
+    const { GET } = load(path.join("src", "app", "api", "download", "route.ts"), {
+      "@/lib/api-server": { getDownloadLink: async () => "https://cdn.example/video.mp4" },
+    });
+    const response = await Promise.race([
+      GET({ url: "http://localhost/api/download?id=123&title=G%C3%BCzel" }),
+      new Promise(resolve => setTimeout(() => resolve(null), 300)),
+    ]);
+    assert.ok(response, "the route must return without buffering the entire video");
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-disposition"), /filename\*=UTF-8''G%C3%BCzel.mp4/);
+    assert.equal(response.headers.get("content-length"), "5");
+    upstream.enqueue(new TextEncoder().encode("video"));
+    upstream.close();
+    closed = true;
+    assert.equal(await response.text(), "video");
+
+    global.fetch = async () => new Response("video", {
+      headers: { "Content-Encoding": "gzip", "Content-Length": "25" },
+    });
+    const encoded = await GET({ url: "http://localhost/api/download?id=123" });
+    assert.equal(encoded.headers.get("content-length"), null);
+    assert.equal(await encoded.text(), "video");
+  } finally {
+    if (!closed) upstream.close();
+    global.fetch = previousFetch;
+  }
+});
