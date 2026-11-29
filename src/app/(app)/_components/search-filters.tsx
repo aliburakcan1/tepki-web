@@ -160,10 +160,3 @@ export function FilteredEmptyState() {
     <p role="status">{t.filters.noResults}</p><ClearSearchFiltersButton />
   </div>;
 }
-
-export function SearchResultsStatus({ total, page, exact }: { total: number; page: number; exact: boolean }) {
-  const { t } = useLanguage();
-  return <p role="status" aria-live="polite" className="mb-4 text-sm text-muted-foreground">
-    {(exact ? t.filters.results : t.filters.candidates).replace('{count}', String(total)).replace('{page}', String(page))}
-  </p>;
-}

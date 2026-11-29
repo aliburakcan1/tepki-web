@@ -10,7 +10,7 @@ import { TrendingSection, type TrendingLoadState } from "./_components/trending-
 import type { Metadata } from "next";
 import { parseSearchSort, type SearchSort } from "@/lib/search-sort";
 import { InvalidSearchFilters, hasSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from "@/lib/search-filters";
-import { FilteredEmptyState, SearchResultsStatus } from "./_components/search-filters";
+import { FilteredEmptyState } from "./_components/search-filters";
 
 export const revalidate = 60; // Revalidate every 60 seconds
 
@@ -103,10 +103,7 @@ async function StreamingSearchFallbackNotice({ query, page, sort, filterKey }: S
 
     const results = await getCachedVideos(query, page, sort, filterKey);
     const fallbackUsed = 'fallback_used' in results && results.fallback_used === true;
-    return <>
-        {'total' in results && <SearchResultsStatus total={results.total} page={page} exact={results.total_is_exact === true} />}
-        <SearchFallbackNotice fallbackUsed={fallbackUsed} candidateLimit={results.candidate_limit} />
-    </>;
+    return <SearchFallbackNotice fallbackUsed={fallbackUsed} />;
 }
 
 // Grid container with streaming slots

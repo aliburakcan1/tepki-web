@@ -30,7 +30,6 @@ for (const [name, path, embedCount] of [
     await page.goto(path);
     if (path === '/login') await expect(page.locator('form button[type="submit"]')).toBeEnabled();
     else await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    if (path.includes('query=')) await expect(page.getByRole('combobox', { name: /Sıralama|Sort/ })).toBeVisible();
     if (embedCount) await expect(page.locator('[data-x-embed]')).toHaveCount(embedCount);
     await page.waitForLoadState('networkidle');
     for (const dark of [false, true]) {
@@ -44,13 +43,12 @@ for (const [name, path, embedCount] of [
   });
 }
 
-test('search, navigation, language and sort have localized names', async ({ page }) => {
+test('search, navigation and language have localized names', async ({ page }) => {
   await page.goto('/?query=fixture');
   await expect(page.getByRole('heading', { level: 1, name: /Tepki.*tepki videolarını keşfet/i })).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'Video ara' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Ana gezinme' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Hesap gezinme' })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Sıralama' })).toBeVisible();
   await page.getByRole('button', { name: 'Dil: Türkçe' }).click();
   await page.getByRole('menuitem', { name: /English/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Tepki.*discover reaction videos/i })).toBeVisible();
@@ -58,7 +56,6 @@ test('search, navigation, language and sort have localized names', async ({ page
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Account navigation' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Language: English' })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Sort' })).toBeVisible();
 });
 
 test('tag animation pauses on hover and keyboard focus without an extra control', async ({ page }) => {

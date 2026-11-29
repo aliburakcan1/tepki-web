@@ -40,11 +40,6 @@ export const translations = {
       searchInput: 'Video ara',
       placeholder: 'Başlık veya #etiket ile video arayın...',
       search: 'Ara',
-      sort: 'Sıralama',
-      relevance: 'Alaka',
-      newest: 'En yeni',
-      popular: 'Popüler',
-      candidateWindow: 'Sıralama en ilgili {limit} adaya kadar uygulanır; tüm arşivi kapsamaz.',
       keywordFallback: 'Anlamsal arama kullanılamıyor; anahtar kelime sonuçları gösteriliyor.',
     },
     filters: {
@@ -61,8 +56,6 @@ export const translations = {
       limit: 'Bir grupta en fazla 5 etiket seçebilirsiniz.',
       invalid: 'URL’deki filtreler geçersiz. Filtreleri temizleyip yeniden seçin.',
       noResults: 'Bu filtrelerle eşleşen video bulunamadı.',
-      results: '{count} video bulundu · Sayfa {page}',
-      candidates: '{count} aday video bulundu · Sayfa {page}',
     },
     errors: {
       requestFailed: 'İçerik yüklenemedi. Lütfen tekrar deneyin.',
@@ -229,11 +222,6 @@ export const translations = {
       searchInput: 'Search videos',
       placeholder: 'Search for videos by title or #tag...',
       search: 'Search',
-      sort: 'Sort',
-      relevance: 'Relevance',
-      newest: 'Newest',
-      popular: 'Popular',
-      candidateWindow: 'Sorting applies to up to {limit} relevant candidates, not the entire archive.',
       keywordFallback: 'Semantic search is unavailable; showing keyword matches.',
     },
     filters: {
@@ -250,8 +238,6 @@ export const translations = {
       limit: 'Select at most 5 labels per group.',
       invalid: 'The URL contains invalid filters. Clear them and select again.',
       noResults: 'No videos match these filters.',
-      results: '{count} videos found · Page {page}',
-      candidates: '{count} candidate videos found · Page {page}',
     },
     errors: {
       requestFailed: 'Content could not be loaded. Please try again.',
