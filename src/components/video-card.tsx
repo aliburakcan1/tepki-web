@@ -10,7 +10,7 @@ import { useFavorites } from "@/hooks/use-favorites";
 import { useVideoActions } from "@/hooks/use-video-actions";
 import { useLanguage } from "@/context/language-provider";
 import Link from "next/link";
-import { cn, createVideoSlug } from "@/lib/utils";
+import { cn, createVideoSlug, isTwitterUsername } from "@/lib/utils";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -96,6 +96,12 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                 <Link href={`/video/${createVideoSlug(video.title)}`} onClick={handleVideoCardClick}>
                     <CardTitle className="font-headline text-lg hover:text-primary transition-colors">{video.title}</CardTitle>
                 </Link>
+                {isTwitterUsername(video.author_username) && (
+                    <a href={`https://x.com/${video.author_username}`} target="_blank" rel="noopener noreferrer nofollow"
+                        className="text-sm text-muted-foreground hover:text-primary hover:underline">
+                        @{video.author_username}
+                    </a>
+                )}
                 {searchFiltersEnabled() && <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     {FILTER_FIELDS.flatMap(field => (video[field] ?? []).slice(0, 2).map(value =>
                         <Link key={`${field}:${value}`} href={filterHref(field, value)}

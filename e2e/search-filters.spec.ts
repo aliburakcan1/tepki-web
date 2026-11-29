@@ -1,9 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures/offline';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 
 const fixture = `http://127.0.0.1:${process.env.E2E_CATALOG_PORT || '8127'}`;
 const cards = 'a[href^="/video/"]';
+
+async function openFilters(page: Page) {
+  const trigger = page.getByRole('button', { name: /^(Arama filtreleri|Search filters)/ });
+  if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
+}
 
 async function captured(request: APIRequestContext, session: string, expected: object) {
   await expect.poll(async () => (await request.get(
@@ -25,7 +30,9 @@ test.describe('shareable search filters', () => {
     await captured(request, session, {
       query: 'fixture', page: 2, limit: 12, sort: 'newest', filters: { people: ['Ada', 'Grace'] },
     });
+    await openFilters(page);
     await expect(page.getByRole('button', { name: 'Filtreyi kaldır: Ada' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Sonraki', exact: true }).click();
     await expect(page).toHaveURL(/page=3/);
     await expect(page.locator(cards)).toHaveCount(1);
@@ -49,6 +56,7 @@ test.describe('shareable search filters', () => {
   test('keyboard typeahead selects canonical aliases and query edits preserve filters', async ({ page, request }) => {
     await page.goto('/?query=fixture&page=3&sort=popular');
     await page.waitForLoadState('networkidle');
+    await openFilters(page);
     const input = page.getByRole('combobox', { name: 'İnsanlar', exact: true });
     await input.fill('char');
     await expect(page.getByRole('option', { name: 'Ada (20)' })).toBeVisible();
@@ -58,11 +66,13 @@ test.describe('shareable search filters', () => {
     await captured(request, session, {
       query: 'fixture', page: 1, limit: 12, sort: 'popular', filters: { people: ['Ada'] },
     });
+    await page.keyboard.press('Escape');
     const search = page.getByRole('searchbox', { name: 'Video ara' });
     await search.fill('another query');
     await search.press('Enter');
     await expect(page).toHaveURL(/query=another/);
     expect(new URL(page.url()).searchParams.get('people')).toBe('Ada');
+    await openFilters(page);
     await page.getByRole('button', { name: 'Filtreyi kaldır: Ada' }).click();
     await expect(page.getByRole('button', { name: 'Filtreyi kaldır: Ada' })).toHaveCount(0);
     const params = new URL(page.url()).searchParams;
@@ -79,8 +89,10 @@ test.describe('shareable search filters', () => {
     await expect(page.locator(cards)).toHaveCount(12);
     expect(new URL(page.url()).searchParams.get('sort')).toBe('newest');
     expect(new URL(page.url()).searchParams.get('query')).toBe('fixture');
+    await page.setViewportSize({ width: 320, height: 844 });
     await page.goto(`/?query=fixture&sort=popular&${Array(6).fill('people=Ada').join('&')}`);
     await expect(page.getByRole('alert').filter({ hasText: 'URL’deki filtreler geçersiz.' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page.locator(cards)).toHaveCount(0);
     await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
     await expect(page.locator(cards)).toHaveCount(12);
@@ -107,6 +119,7 @@ test.describe('shareable search filters', () => {
     })).ok()).toBe(true);
     await page.goto('/');
     await page.waitForLoadState('networkidle');
+    await openFilters(page);
     await page.getByRole('combobox', { name: 'İnsanlar', exact: true }).click();
     const alert = page.getByRole('alert').filter({ hasText: 'Filtre etiketleri yüklenemedi.' });
     await expect(alert).toBeVisible();
@@ -121,12 +134,14 @@ test.describe('shareable search filters', () => {
     await page.goto('/video/fixture-video-24');
     await expect(page.getByRole('link', { name: 'First show', exact: true })).toHaveAttribute('href', '/?program=First+show');
     await page.getByRole('link', { name: 'First show', exact: true }).click();
+    await openFilters(page);
     await expect(page.getByRole('button', { name: 'Filtreyi kaldır: First show' })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await page.goto('/?people=Ada');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Dil: Türkçe' }).click();
     await page.getByRole('menuitem', { name: /English/ }).click();
+    await openFilters(page);
     await expect(page.getByRole('region', { name: 'Search filters' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove filter: Ada' })).toBeVisible();
     const people = page.getByRole('combobox', { name: 'People', exact: true });
@@ -146,5 +161,37 @@ test.describe('shareable search filters', () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  test('filters stay compact by search and the panel fits narrow touch screens', async ({ page }) => {
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/?people=Ada&program=First+show');
+      const trigger = page.getByRole('button', { name: /^Arama filtreleri/ });
+      await expect(trigger).toHaveText('Arama filtreleri (2)');
+      await expect(page.getByRole('combobox', { name: 'İnsanlar', exact: true })).toHaveCount(0);
+      const search = await page.getByRole('search').boundingBox();
+      const button = await trigger.boundingBox();
+      expect(Math.abs(button!.y - search!.y)).toBeLessThanOrEqual(search!.height + 10);
+      const resultsHeading = page.getByRole('heading', { name: 'Sonuçlar:', exact: true });
+      const results = await resultsHeading.boundingBox();
+      await trigger.click();
+      const dialog = page.getByRole('dialog', { name: 'Arama filtreleri', exact: true });
+      await expect(dialog).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Filtreyi kaldır: Ada' })).toBeVisible();
+      const bounds = await dialog.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(844);
+      expect((await resultsHeading.boundingBox())!.y).toBe(results!.y);
+      await page.getByRole('combobox', { name: 'Spor', exact: true }).fill('Foot');
+      await expect(page.getByRole('option', { name: /Football/ })).toBeVisible();
+      await page.getByRole('option', { name: /Football/ }).click();
+      await expect(trigger).toHaveText('Arama filtreleri (3)');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
   });
 });

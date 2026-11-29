@@ -170,7 +170,7 @@
     }
   }
 
-  .tag-cloud-track:hover,
+  .tag-cloud-container:hover .tag-cloud-track,
   .tag-cloud-track:focus-within {
     animation-play-state: paused;
   }

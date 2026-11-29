@@ -56,6 +56,10 @@ export function createVideoSlug(title: string): string {
   return slugify(title);
 }
 
+export function isTwitterUsername(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_]{1,15}(?![\s\S])/.test(value);
+}
+
 // Check if the last part of a slug looks like a tweet ID (numeric, 15+ digits)
 export function extractTweetIdFromSlug(slug: string): string | null {
   const parts = slug.split('-');

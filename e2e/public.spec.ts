@@ -370,9 +370,12 @@ test.describe('public pages', () => {
       scriptRequests += 1;
       return route.fulfill({
         contentType: 'application/javascript',
-        body: `window.twttr = { widgets: { createTweet: async (id, element) => {
+        body: `window.twttr = { widgets: {
+          createTweet: () => { throw new Error('Public cards must not render full tweets'); },
+          createVideo: async (id, element, options) => {
           const frame = document.createElement('iframe');
           frame.title = 'Controlled X preview'; frame.dataset.tweetId = id;
+          frame.dataset.dnt = String(options.dnt);
           frame.style.width = '100%'; frame.style.height = '320px';
           element.appendChild(frame); return frame;
         } } };`,
@@ -392,6 +395,7 @@ test.describe('public pages', () => {
     expect(scriptRequests).toBe(1);
     const ids = await frames.evaluateAll(items => items.map(item => item.getAttribute('data-tweet-id')));
     expect(new Set(ids).size).toBe(ids.length);
+    for (const frame of await frames.all()) await expect(frame).toHaveAttribute('data-dnt', 'true');
   });
 
   test('blocked X previews keep the title and X link for every card', async ({ page }) => {
@@ -414,7 +418,10 @@ test.describe('public pages', () => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.route('https://platform.twitter.com/widgets.js', route => route.fulfill({
       contentType: 'application/javascript',
-      body: `window.twttr = { widgets: { createTweet: () => new Promise(() => {}) } };`,
+      body: `window.twttr = { widgets: {
+        createTweet: () => { throw new Error('Full tweets are not allowed'); },
+        createVideo: () => new Promise(() => {})
+      } };`,
     }));
     await page.goto('/?query=fixture');
     const first = page.locator('[data-x-embed]').first();
@@ -423,6 +430,17 @@ test.describe('public pages', () => {
     await expect(first.getByRole('status')).toContainText(/yüklenemedi|could not be loaded/);
     await expect(first.getByText('Fixture video 25', { exact: true })).toBeVisible();
     await expect(first.getByRole('link', { name: /X'te aç|Open on X/ })).toBeVisible();
+  });
+
+  test('video cards keep titles and annotations but show source handles only from valid data', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/?query=fixture');
+    const first = page.locator(videoLinks).filter({ hasText: /^Fixture video 25$/ }).locator('..');
+    await expect(first.getByRole('link', { name: '@fixture_source', exact: true }))
+      .toHaveAttribute('href', 'https://x.com/fixture_source');
+    await expect(first.getByRole('link', { name: 'İnsanlar: Ada', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^@/ })).toHaveCount(1);
+    await expect(page.getByText('@bad/name', { exact: true })).toHaveCount(0);
   });
 
   test('search by query param shows results', async ({ page }) => {

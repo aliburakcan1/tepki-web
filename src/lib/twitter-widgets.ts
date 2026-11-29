@@ -1,9 +1,12 @@
+type WidgetRenderer = (
+  tweetId: string,
+  element: HTMLElement,
+  options: { theme?: "dark" | "light"; dnt: boolean },
+) => Promise<HTMLElement | null | undefined>;
+
 interface TwitterWidgets {
-  createTweet: (
-    tweetId: string,
-    element: HTMLElement,
-    options: { theme?: "dark" | "light"; dnt: boolean },
-  ) => Promise<HTMLElement | null | undefined>;
+  createTweet: WidgetRenderer;
+  createVideo: WidgetRenderer;
 }
 
 declare global {
@@ -59,22 +62,33 @@ function loadTwitterWidgets(): Promise<TwitterWidgets> {
   return widgetsPromise;
 }
 
-export async function renderTweet(
+async function renderWidget(
+  method: keyof TwitterWidgets,
   tweetId: string,
   element: HTMLElement,
   options: { theme?: "dark" | "light" } = {},
 ): Promise<void> {
   const widgets = await loadTwitterWidgets();
+  if (!widgets[method]) throw new Error(`X widgets loaded without ${method}`);
   let timeout: number | undefined;
   try {
     const tweet = await Promise.race([
-      widgets.createTweet(tweetId, element, { ...options, dnt: true }),
+      widgets[method](tweetId, element, { ...options, dnt: true }),
       new Promise<never>((_, reject) => {
-        timeout = window.setTimeout(() => reject(new Error("X tweet rendering timed out")), timeoutMs);
+        timeout = window.setTimeout(() => reject(new Error("X widget rendering timed out")), timeoutMs);
       }),
     ]);
-    if (!tweet) throw new Error("X tweet could not be rendered");
+    if (!tweet) throw new Error("X widget could not be rendered");
   } finally {
     window.clearTimeout(timeout);
   }
+
+}
+
+export function renderTweet(tweetId: string, element: HTMLElement, options: { theme?: "dark" | "light" } = {}) {
+  return renderWidget("createTweet", tweetId, element, options);
+}
+
+export function renderVideo(tweetId: string, element: HTMLElement) {
+  return renderWidget("createVideo", tweetId, element);
 }

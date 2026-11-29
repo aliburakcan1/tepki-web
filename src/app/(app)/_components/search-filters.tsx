@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getFilterVocabularyAction } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SectionError } from '@/components/section-error';
 import { useLanguage } from '@/context/language-provider';
 import { useNavigation } from '@/context/navigation-provider';
@@ -83,7 +84,7 @@ function FilterPicker({ field, selected, add, remove }: {
           choose(items[Math.max(0, activeIndex)].value);
         }
       }} />
-    {expanded && <div className="absolute left-3 right-3 z-20 mt-1 max-h-64 overflow-auto rounded-md border bg-popover p-2 shadow-md">
+    {expanded && <div className="mt-1 max-h-64 overflow-auto rounded-md border bg-popover p-2 shadow-md">
       {!current && <p role="status" className="text-sm">{t.filters.loading}</p>}
       {current && !current.data && <div onMouseDown={event => event.preventDefault()}>
         <SectionError message={t.filters.unavailable} onRetry={() => {
@@ -114,24 +115,40 @@ export function SearchFilterControls({ filters }: { filters: SearchFilters | nul
   const params = useSearchParams();
   const { t } = useLanguage();
   const { startTransition } = useNavigation();
+  const titleId = useId();
   if (!searchFiltersEnabled()) return null;
-  if (filters === null) return <div role="alert" className="my-6 space-y-3">
-    <p>{t.filters.invalid}</p><ClearSearchFiltersButton />
-  </div>;
   const update = (next: SearchFilters) => startTransition(() => {
     router.push(`/?${writeSearchFilters(new URLSearchParams(params.toString()), next)}`);
   });
-  const hasFilters = FILTER_FIELDS.some(field => filters[field]?.length);
-  return <section aria-label={t.filters.title} className="my-6 space-y-3">
-    <h2 className="text-lg font-medium">{t.filters.title}</h2>
-    <p className="text-sm text-muted-foreground">{t.filters.hint}</p>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {FILTER_FIELDS.map(field => <FilterPicker key={field} field={field} selected={filters[field] ?? []}
-        add={value => update({ ...filters, [field]: [...(filters[field] ?? []), value] })}
-        remove={value => update({ ...filters, [field]: filters[field]?.filter(item => item !== value) ?? [] })} />)}
-    </div>
-    {hasFilters && <ClearSearchFiltersButton />}
-  </section>;
+  const count = FILTER_FIELDS.reduce((total, field) => total + (filters?.[field]?.length ?? 0), 0);
+  return <div className={filters === null ? 'min-w-0 w-full text-left sm:flex-1' : 'shrink-0 text-left'}>
+    {filters === null && <div role="alert" className="mb-2 space-y-2">
+      <p>{t.filters.invalid}</p><ClearSearchFiltersButton />
+    </div>}
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant={count ? 'secondary' : 'outline'} className="h-12" disabled={filters === null}>
+          <SlidersHorizontal aria-hidden="true" />
+          {t.filters.title}{count > 0 && ` (${count})`}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-labelledby={titleId}
+        className="w-[min(42rem,calc(100vw-2rem))] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto">
+        <section aria-labelledby={titleId} className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id={titleId} className="text-lg font-medium">{t.filters.title}</h2>
+            {count > 0 && <ClearSearchFiltersButton />}
+          </div>
+          <p className="text-sm text-muted-foreground">{t.filters.hint}</p>
+          {filters && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {FILTER_FIELDS.map(field => <FilterPicker key={field} field={field} selected={filters[field] ?? []}
+              add={value => update({ ...filters, [field]: [...(filters[field] ?? []), value] })}
+              remove={value => update({ ...filters, [field]: filters[field]?.filter(item => item !== value) ?? [] })} />)}
+          </div>}
+        </section>
+      </PopoverContent>
+    </Popover>
+  </div>;
 }
 
 export function FilteredEmptyState() {

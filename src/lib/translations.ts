@@ -25,8 +25,6 @@ export const translations = {
     home: {
       title: 'Tepki',
       heading: 'tepki videolarını keşfet',
-      pauseTags: 'Etiket hareketini durdur',
-      resumeTags: 'Etiket hareketini devam ettir',
       subtitle: 'Bir içerik evreni keşfedin 🪐 Belirli videolar arayın veya yolculuğunuza başlamak için aşağıdaki etiket bulutunu kullanın.',
       tagCloud: 'Video etiketleri',
       resultsFor: 'Sonuçlar:',
@@ -215,8 +213,6 @@ export const translations = {
     home: {
       title: 'Tepki',
       heading: 'discover reaction videos',
-      pauseTags: 'Pause moving tags',
-      resumeTags: 'Resume moving tags',
       subtitle: 'Discover a universe of content 🪐 Search for specific videos or use the tag cloud below to start your journey.',
       tagCloud: 'Video tags',
       resultsFor: 'Results for',

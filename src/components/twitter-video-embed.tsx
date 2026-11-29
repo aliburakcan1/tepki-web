@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/language-provider";
-import { renderTweet } from "@/lib/twitter-widgets";
+import { renderVideo } from "@/lib/twitter-widgets";
 import { Skeleton } from "./ui/skeleton";
 
 interface TwitterVideoEmbedProps {
@@ -40,12 +40,12 @@ function TwitterVideoEmbed({ tweetId, title }: TwitterVideoEmbedProps) {
     const host = document.createElement("div");
     container.replaceChildren(host);
     setStatus("loading");
-    renderTweet(tweetId, host).then(() => {
+    renderVideo(tweetId, host).then(() => {
       if (active) setStatus("ready");
     }).catch((error: unknown) => {
       host.remove();
       if (active) {
-        console.error("[X embed] Failed to render tweet", error);
+        console.error("[X embed] Failed to render video", error);
         setStatus("failed");
       }
     });
