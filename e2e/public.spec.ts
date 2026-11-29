@@ -405,7 +405,7 @@ test.describe('public pages', () => {
     await expect(page.getByText('Source account:', { exact: false })).toBeVisible();
     for (const slug of ['fixture-video-24', 'fixture-video-1']) {
       await page.goto(`/video/${slug}`);
-      await expect(page.locator('a[href^="https://x.com/"]')).toHaveCount(0);
+      await expect(page.getByText('Source account:', { exact: false })).toHaveCount(0);
     }
   });
 
