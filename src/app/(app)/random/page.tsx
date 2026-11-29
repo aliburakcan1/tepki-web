@@ -83,7 +83,7 @@ export default function RandomPage() {
             </section>
             
             <section className="my-8">
-                <div className="max-w-2xl mx-auto">
+                <div className="max-w-[560px] mx-auto">
                     {(isPending || isInitialLoad) ? (
                         <VideoSkeleton />
                     ) : requestFailed ? (

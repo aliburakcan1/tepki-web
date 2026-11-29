@@ -274,6 +274,51 @@ test.describe('public pages', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
   });
 
+  test('random video card fits the X preview without desktop or mobile side gutters', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.route('https://platform.twitter.com/widgets.js', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.twttr = { widgets: {
+        createTweet: () => { throw new Error('Full tweets are not allowed'); },
+        load: element => {
+          const quote = element.querySelector('blockquote.twitter-tweet');
+          const tweet = document.createElement('div');
+          tweet.className = 'twitter-tweet twitter-tweet-rendered';
+          tweet.style.cssText = 'display:flex;width:100%;margin:10px 0';
+          tweet.style.maxWidth = quote.dataset.mediaMaxWidth + 'px';
+          const frame = document.createElement('iframe');
+          frame.title = 'Controlled X preview';
+          frame.style.cssText = 'display:block;width:100%;height:320px;border:0';
+          tweet.appendChild(frame);
+          element.replaceChildren(tweet);
+        }
+      } };`,
+    }));
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/random');
+      const embed = page.locator('[data-x-embed]');
+      await expect(embed.locator('iframe')).toBeVisible();
+      await expect(async () => {
+        const gutters = await embed.evaluate(container => {
+          const frame = container.querySelector('iframe')!;
+          const outer = container.getBoundingClientRect();
+          const cardContent = container.parentElement!.getBoundingClientRect();
+          const inner = frame.getBoundingClientRect();
+          return {
+            left: inner.left - outer.left,
+            right: outer.right - inner.right,
+            cardWidthDifference: cardContent.width - inner.width,
+          };
+        });
+        expect(Math.abs(gutters.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(gutters.right)).toBeLessThanOrEqual(1);
+        expect(Math.abs(gutters.cardWidthDifference)).toBeLessThanOrEqual(2);
+      }).toPass();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+
   test('random discovery avoids repeats after another click and reload', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/random');

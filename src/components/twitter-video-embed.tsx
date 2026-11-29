@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/language-provider";
 import { renderVideo } from "@/lib/twitter-widgets";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "./ui/skeleton";
 
 interface TwitterVideoEmbedProps {
@@ -76,7 +77,11 @@ function TwitterVideoEmbed({ tweetId, title }: TwitterVideoEmbedProps) {
       <div
         ref={embedRef}
         aria-hidden={status !== "ready"}
-        className={status === "ready" ? "w-full" : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}
+        className={cn(
+          // X injects inline margins; center the capped embed in the available space.
+          "[&_.twitter-tweet]:mx-auto! [&_.twitter-tweet]:my-0!",
+          status === "ready" ? "w-full bg-muted" : "pointer-events-none absolute inset-x-0 top-0 opacity-0",
+        )}
       />
     </div>
   );

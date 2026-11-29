@@ -186,6 +186,8 @@ adds a compact `@username` profile link below the title. Missing/invalid usernam
 are not inferred from the tweet URL. Admin annotation previews still show the
 full tweet. Lazy loading, the shared widget script, privacy mode, and explicit
 unavailable/timeout fallback links remain unchanged.
+The random page caps the whole card at the X preview's 560px width limit, so
+the title and actions align with the video without empty side gutters.
 
 The tag cloud pauses automatically on hover or keyboard focus, with no separate
 pause button. Reduced-motion preferences keep the tags stationary.
