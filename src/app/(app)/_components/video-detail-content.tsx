@@ -72,7 +72,7 @@ export function VideoDetailContent({ video, children }: { video: Video; children
 
                 {/* Video player loads after title/metadata are visible */}
                 <div className="bg-card rounded-lg overflow-hidden shadow-lg">
-                    <TwitterVideoEmbedMemo tweetId={video.tweet_id} />
+                    <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} />
                 </div>
             </div>
 

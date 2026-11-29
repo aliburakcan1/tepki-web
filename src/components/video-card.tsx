@@ -118,7 +118,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     return (
         <Card className="w-full overflow-hidden flex flex-col transition-all duration-300 hover:shadow-lg hover:border-primary/50">
             <CardContent className="p-0">
-                <TwitterVideoEmbedMemo tweetId={video.tweet_id} />
+                <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} />
             </CardContent>
             <CardHeader className="p-4 flex-grow">
                 <Link href={`/video/${createVideoSlug(video.title)}`} onClick={handleVideoCardClick}>

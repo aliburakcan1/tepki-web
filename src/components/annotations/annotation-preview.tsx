@@ -3,15 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/context/language-provider";
-
-interface TweetWidgets {
-  createTweet: (id: string, element: HTMLElement, options: { theme: string; dnt: boolean }) => Promise<HTMLElement | undefined>;
-}
-
-function widgets(): TweetWidgets | undefined {
-  const twitter = (window as Window & { twttr?: { widgets?: TweetWidgets } }).twttr;
-  return twitter?.widgets;
-}
+import { renderTweet } from "@/lib/twitter-widgets";
 
 export function AnnotationPreview({ tweetId }: { tweetId: string }) {
   const { t } = useLanguage();
@@ -21,29 +13,24 @@ export function AnnotationPreview({ tweetId }: { tweetId: string }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    let requested = false;
     const element = container.current;
     if (!element) return;
-    element.replaceChildren();
-    const timeout = window.setTimeout(() => {
-      if (active) setState("failed");
-    }, 15_000);
-    const interval = window.setInterval(() => {
-      const api = widgets();
-      if (!api || requested) return;
-      requested = true;
-      window.clearInterval(interval);
-      api.createTweet(tweetId, element, { theme: "dark", dnt: true }).then(tweet => {
-        if (active) { window.clearTimeout(timeout); setState(tweet ? "ready" : "failed"); }
-      }).catch((error: unknown) => {
+    const host = document.createElement("div");
+    host.className = "w-full";
+    element.replaceChildren(host);
+    setState("loading");
+    renderTweet(tweetId, host, { theme: "dark" }).then(() => {
+      if (active) setState("ready");
+    }).catch((error: unknown) => {
+      host.remove();
+      if (active) {
         console.error("Tweet preview failed", error instanceof Error ? error.message : "Unknown error");
-        if (active) { window.clearTimeout(timeout); setState("failed"); }
-      });
-    }, 200);
+        setState("failed");
+      }
+    });
     return () => {
       active = false;
-      window.clearInterval(interval);
-      window.clearTimeout(timeout);
+      host.remove();
     };
   }, [tweetId, attempt]);
   return (
@@ -53,7 +40,7 @@ export function AnnotationPreview({ tweetId }: { tweetId: string }) {
         <a href={`https://x.com/i/status/${tweetId}`} target="_blank" rel="noopener noreferrer" className="text-primary underline whitespace-nowrap">{a.viewTweet} ↗</a>
       </div>
       {state === "loading" && <p role="status" className="p-8 text-center text-muted-foreground">{a.loading}</p>}
-      <div ref={container} className="flex justify-center [&>iframe]:max-w-full" />
+      <div ref={container} className="flex justify-center [&_iframe]:max-w-full" />
       {state === "failed" && (
         <div role="status" className="space-y-3 text-sm">
           <p>{a.previewFailed}</p>

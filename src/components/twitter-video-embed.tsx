@@ -1,46 +1,86 @@
-'use client';
+"use client";
 
-import React, { useEffect, useRef, memo } from 'react';
-import { Skeleton } from './ui/skeleton';
+import { memo, useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/context/language-provider";
+import { renderTweet } from "@/lib/twitter-widgets";
+import { Skeleton } from "./ui/skeleton";
 
 interface TwitterVideoEmbedProps {
   tweetId: string;
+  title: string;
 }
 
-const TwitterVideoEmbed: React.FC<TwitterVideoEmbedProps> = ({ tweetId }) => {
+function TwitterVideoEmbed({ tweetId, title }: TwitterVideoEmbedProps) {
+  const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
+  const embedRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const shouldLoad = visible || (typeof window !== "undefined" && !("IntersectionObserver" in window));
+  const [status, setStatus] = useState<"waiting" | "loading" | "ready" | "failed">("waiting");
 
   useEffect(() => {
-    const loadWidget = () => {
-      if (containerRef.current && (window as any).twttr?.widgets) {
-        // Clear previous content to avoid duplicate embeds
-        const existingIframe = containerRef.current.querySelector('iframe');
-        if (existingIframe) {
-          return; // Already loaded
-        }
+    const container = containerRef.current;
+    if (!container || !("IntersectionObserver" in window)) return;
 
-        (window as any).twttr.widgets.load(containerRef.current);
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
       }
+    }, { rootMargin: "200px" });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const container = embedRef.current;
+    if (!shouldLoad || !container) return;
+
+    let active = true;
+    const host = document.createElement("div");
+    container.replaceChildren(host);
+    setStatus("loading");
+    renderTweet(tweetId, host).then(() => {
+      if (active) setStatus("ready");
+    }).catch((error: unknown) => {
+      host.remove();
+      if (active) {
+        console.error("[X embed] Failed to render tweet", error);
+        setStatus("failed");
+      }
+    });
+
+    return () => {
+      active = false;
+      host.remove();
     };
-
-    // Add a small delay to ensure DOM is ready
-    const timer = setTimeout(loadWidget, 100);
-
-    return () => clearTimeout(timer);
-  }, [tweetId]);
+  }, [shouldLoad, tweetId]);
 
   return (
-    <div 
-      ref={containerRef}
-      key={tweetId} 
-      className="w-full min-h-[250px] flex items-center justify-center bg-black rounded-t-lg"
-    >
-      <blockquote className="twitter-tweet" data-media-max-width="560">
-        <a href={`https://twitter.com/x/status/${tweetId}`}></a>
-      </blockquote>
+    <div ref={containerRef} data-x-embed={tweetId} className="relative min-h-[320px] w-full">
+      {status !== "ready" && (
+        <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 bg-muted p-6 text-center">
+          <p className="font-medium">{title}</p>
+          {status === "loading" && <p role="status" className="text-sm text-muted-foreground">{t.videoCard.embedLoading}</p>}
+          {status === "failed" && <p role="status" className="text-sm text-muted-foreground">{t.videoCard.embedUnavailable}</p>}
+          <a
+            href={`https://x.com/i/status/${encodeURIComponent(tweetId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-medium underline underline-offset-4"
+          >
+            {t.videoCard.openOnX}
+          </a>
+        </div>
+      )}
+      <div
+        ref={embedRef}
+        aria-hidden={status !== "ready"}
+        className={status === "ready" ? "w-full" : "pointer-events-none absolute inset-x-0 top-0 opacity-0"}
+      />
     </div>
   );
-};
+}
 
 export const TwitterVideoEmbedMemo = memo(TwitterVideoEmbed);
 
