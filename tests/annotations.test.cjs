@@ -236,7 +236,24 @@ test("public server searches forward sorting and candidate scope", async () => {
   } finally { global.fetch = previousFetch; }
 });
 
-test("filter URLs preserve query and sort, reset pages, and reject malformed values", () => {
+async function withSearchFilters(value, run) {
+  const previous = process.env.NEXT_PUBLIC_SEARCH_FILTERS_ENABLED;
+  if (value === undefined) delete process.env.NEXT_PUBLIC_SEARCH_FILTERS_ENABLED;
+  else process.env.NEXT_PUBLIC_SEARCH_FILTERS_ENABLED = value;
+  try { return await run(); } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_SEARCH_FILTERS_ENABLED;
+    else process.env.NEXT_PUBLIC_SEARCH_FILTERS_ENABLED = previous;
+  }
+}
+
+test("disabled search filters ignore filter URLs and keep text-search metadata links", () => withSearchFilters(undefined, () => {
+  const filters = load(path.join("src", "lib", "search-filters.ts"));
+  assert.equal(filters.searchFiltersEnabled(), false);
+  assert.deepEqual(filters.readSearchFilters(new URLSearchParams("people=Ada&people=")), {});
+  assert.equal(filters.filterHref("program", "A & B"), "/?query=A%20%26%20B");
+}));
+
+test("filter URLs preserve query and sort, reset pages, and reject malformed values", () => withSearchFilters("true", () => {
   const filters = load(path.join("src", "lib", "search-filters.ts"));
   const params = new URLSearchParams("query=tepki&sort=popular&page=4&people=Ada&program=Cafe%CC%81");
   assert.deepEqual(filters.readSearchFilters(params), { people: ["Ada"], program: ["Caf\u00e9"] });
@@ -251,9 +268,9 @@ test("filter URLs preserve query and sort, reset pages, and reject malformed val
   }
   assert.throws(() => filters.writeSearchFilters(params, { unknown: ["x"] }), filters.InvalidSearchFilters);
   assert.throws(() => filters.writeSearchFilters(params, { people: "Ada" }), filters.InvalidSearchFilters);
-});
+}));
 
-test("filter search forwards the parsed URL shape and vocabulary failures remain errors", async () => {
+test("filter search forwards the parsed URL shape and vocabulary failures remain errors", () => withSearchFilters("true", async () => {
   const previousFetch = global.fetch;
   const calls = [];
   let response = { field: "people", items: [{ value: "Ada", count: 2 }], total: 1, has_more: false };
@@ -283,7 +300,7 @@ test("filter search forwards the parsed URL shape and vocabulary failures remain
     await assert.rejects(server.getFilterVocabulary("people"), /request failed/);
     await assert.rejects(server.getFilterVocabulary("unknown"), /Invalid filter vocabulary request/);
   } finally { global.fetch = previousFetch; }
-});
+}));
 
 test("random discovery forwards bounded exclusions and distinguishes empty from failed requests", async () => {
   const previousFetch = global.fetch;

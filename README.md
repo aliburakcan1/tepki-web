@@ -171,6 +171,11 @@ flag defaults off and Qdrant payload/index backfill is a separately approved
 operator action, not a side effect of deploying this frontend. Missing Qdrant
 filter coverage uses the service's explicit MongoDB fallback.
 
+The UI is gated by the build-time `NEXT_PUBLIC_SEARCH_FILTERS_ENABLED=true`
+flag (default off). Set it only after service `SEARCH_FILTERS_ENABLED` is on,
+then rebuild. While off, filter controls and card chips are hidden, filter URL
+parameters are ignored, and metadata links use the previous `/?query=` search.
+
 Validation adds URL/API-shape unit tests and controlled
 `e2e/search-filters.spec.ts` browser coverage for URL state, aliases, keyboard
 input, errors/retries, metadata links, mobile layout, EN/TR and open-popup

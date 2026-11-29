@@ -89,8 +89,10 @@ test.describe('shareable search filters', () => {
     await expect(page.locator(cards)).toHaveCount(12);
     expect(new URL(page.url()).searchParams.get('sort')).toBe('newest');
     expect(new URL(page.url()).searchParams.get('query')).toBe('fixture');
+    await page.setViewportSize({ width: 320, height: 844 });
     await page.goto(`/?query=fixture&sort=popular&${Array(6).fill('people=Ada').join('&')}`);
     await expect(page.getByRole('alert').filter({ hasText: 'URL’deki filtreler geçersiz.' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page.locator(cards)).toHaveCount(0);
     await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
     await expect(page.locator(cards)).toHaveCount(12);

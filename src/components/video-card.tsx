@@ -26,7 +26,7 @@ import { startTransition, useEffect, useState } from "react";
 import { getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { SectionError } from "@/components/section-error";
-import { FILTER_FIELDS, filterHref } from "@/lib/search-filters";
+import { FILTER_FIELDS, filterHref, searchFiltersEnabled } from "@/lib/search-filters";
 
 
 export function VideoCard({ video, position }: { video: Video, position?: number }) {
@@ -102,7 +102,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                         @{video.author_username}
                     </a>
                 )}
-                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                {searchFiltersEnabled() && <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     {FILTER_FIELDS.flatMap(field => (video[field] ?? []).slice(0, 2).map(value =>
                         <Link key={`${field}:${value}`} href={filterHref(field, value)}
                             aria-label={`${t.videoDetail[field]}: ${value}`}
@@ -110,7 +110,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                             {value}
                         </Link>
                     ))}
-                </div>
+                </div>}
             </CardHeader>
             <CardFooter className="p-4 pt-0 flex justify-between items-center">
                 <div className="flex gap-1">
