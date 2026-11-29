@@ -6,7 +6,6 @@ import { LanguageProvider } from '@/context/language-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { ActivityTracker } from '@/components/activity-tracker';
-import Script from 'next/script';
 import { Inter, Space_Grotesk } from 'next/font/google';
 
 const inter = Inter({
@@ -60,7 +59,6 @@ export default function RootLayout({
             <Toaster />
           </LanguageProvider>
         </AuthProvider>
-        <Script src="https://platform.twitter.com/widgets.js" strategy="afterInteractive" />
       </body>
     </html>
   );

@@ -243,6 +243,79 @@ test.describe('public pages', () => {
     await expect(page.locator(videoLinks).first()).toBeVisible();
   });
 
+  test('pages without X previews do not request the widget script', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    let scriptRequests = 0;
+    page.on('request', request => {
+      if (request.url() === 'https://platform.twitter.com/widgets.js') scriptRequests += 1;
+    });
+    await gotoHydrated(page, '/login');
+    expect(scriptRequests).toBe(0);
+    await page.goto('/admin/aliases');
+    await expect(page.getByText(/Katkıda bulunmak için giriş yap|Sign in to contribute/)).toBeVisible();
+    expect(scriptRequests).toBe(0);
+  });
+
+  test('X previews load near the viewport and share one script', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    let scriptRequests = 0;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('https://platform.twitter.com/widgets.js', route => {
+      scriptRequests += 1;
+      return route.fulfill({
+        contentType: 'application/javascript',
+        body: `window.twttr = { widgets: { createTweet: async (id, element) => {
+          const frame = document.createElement('iframe');
+          frame.title = 'Controlled X preview'; frame.dataset.tweetId = id;
+          frame.style.width = '100%'; frame.style.height = '320px';
+          element.appendChild(frame); return frame;
+        } } };`,
+      });
+    });
+    await page.goto('/?query=fixture');
+    const embeds = page.locator('[data-x-embed]');
+    await expect(embeds).toHaveCount(12);
+    const frames = page.locator('iframe[title="Controlled X preview"]');
+    await expect.poll(() => frames.count()).toBeGreaterThan(0);
+    expect(await frames.count()).toBeLessThan(12);
+    await embeds.last().scrollIntoViewIfNeeded();
+    await expect(embeds.last().locator('iframe')).toBeVisible();
+    expect(scriptRequests).toBe(1);
+    const ids = await frames.evaluateAll(items => items.map(item => item.getAttribute('data-tweet-id')));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('blocked X previews keep the title and X link for every card', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/?query=fixture');
+    const embeds = page.locator('[data-x-embed]');
+    await expect(embeds).toHaveCount(12);
+    for (let index = 0; index < 12; index += 1) {
+      const embed = embeds.nth(index);
+      await expect(embed.getByText(`Fixture video ${25 - index}`, { exact: true })).toBeVisible();
+      const id = await embed.getAttribute('data-x-embed');
+      await expect(embed.getByRole('link', { name: /X'te aç|Open on X/ }))
+        .toHaveAttribute('href', `https://x.com/i/status/${id}`);
+    }
+    await embeds.first().scrollIntoViewIfNeeded();
+    await expect(embeds.first().getByRole('status')).toContainText(/yüklenemedi|could not be loaded/);
+  });
+
+  test('a stalled X preview times out without losing its fallback', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.route('https://platform.twitter.com/widgets.js', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.twttr = { widgets: { createTweet: () => new Promise(() => {}) } };`,
+    }));
+    await page.goto('/?query=fixture');
+    const first = page.locator('[data-x-embed]').first();
+    await expect(first.getByText('Fixture video 25', { exact: true })).toBeVisible();
+    await first.getByRole('link', { name: /X'te aç|Open on X/ }).focus();
+    await expect(first.getByRole('status')).toContainText(/yüklenemedi|could not be loaded/);
+    await expect(first.getByText('Fixture video 25', { exact: true })).toBeVisible();
+    await expect(first.getByRole('link', { name: /X'te aç|Open on X/ })).toBeVisible();
+  });
+
   test('search by query param shows results', async ({ page }) => {
     await page.goto('/?query=fatih%20terim');
     await expect(page.locator(videoLinks).first()).toBeVisible();
@@ -432,7 +505,7 @@ test.describe('public pages', () => {
     await expect(page.getByText('Source account:', { exact: false })).toBeVisible();
     for (const slug of ['fixture-video-24', 'fixture-video-1']) {
       await page.goto(`/video/${slug}`);
-      await expect(page.locator('a[href^="https://x.com/"]')).toHaveCount(0);
+      await expect(page.getByText('Source account:', { exact: false })).toHaveCount(0);
     }
   });
 

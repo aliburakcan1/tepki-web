@@ -89,6 +89,9 @@ export const translations = {
     },
     // Video Card
     videoCard: {
+      embedLoading: 'X önizlemesi yükleniyor...',
+      embedUnavailable: 'X önizlemesi yüklenemedi.',
+      openOnX: "X'te aç",
       addToFavorites: 'Favorilere ekle',
       removeFromFavorites: 'Favorilerden çıkar',
       moreInfo: 'Daha fazla bilgi',
@@ -248,6 +251,9 @@ export const translations = {
     },
     // Video Card
     videoCard: {
+      embedLoading: 'Loading X preview...',
+      embedUnavailable: 'The X preview could not be loaded.',
+      openOnX: 'Open on X',
       addToFavorites: 'Add to favorites',
       removeFromFavorites: 'Remove from favorites',
       moreInfo: 'More info',

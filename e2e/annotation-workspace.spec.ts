@@ -140,6 +140,7 @@ test('editor is centered, prefilled and responsive with context in the same form
   await prepare(page);
   await login(page, `/annotate/${tweetId}`);
   await expect(page.getByRole('heading', { name: /Etiketlemeyi düzenle|Edit annotation/ })).toBeVisible();
+  await expect(page.locator('iframe[title="Controlled tweet preview"]')).toBeVisible();
   await expect(page.getByLabel(/Başlık|Title/, { exact: false })).toHaveValue(fields.title);
   await expect(page.getByLabel(/Videoda söylenenler|Spoken words/)).toHaveValue(fields.content);
   await expect(page.locator('details')).toHaveCount(0);
@@ -166,6 +167,27 @@ test('editor is centered, prefilled and responsive with context in the same form
       expect(mainBox!.y).toBeLessThan(height / 3);
     }
   }
+});
+
+test('editor retries an X preview after the script fails', async ({ page }) => {
+  await prepare(page);
+  let requests = 0;
+  await page.route('https://platform.twitter.com/widgets.js', route => {
+    requests += 1;
+    if (requests === 1) return route.abort();
+    return route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.twttr = { widgets: { createTweet: async (id, element) => {
+        const frame = document.createElement('iframe'); frame.title = 'Retried tweet preview';
+        element.appendChild(frame); return frame;
+      } } };`,
+    });
+  });
+  await login(page, `/annotate/${tweetId}`);
+  await expect(page.getByText(/Tweet önizlemesi yüklenemedi|tweet preview could not be loaded/)).toBeVisible();
+  await page.getByRole('button', { name: /Önizlemeyi yeniden yükle|Reload preview/ }).click();
+  await expect(page.locator('iframe[title="Retried tweet preview"]')).toBeVisible();
+  expect(requests).toBe(2);
 });
 
 test('keyboard-first flow: validation, chips, suggestions, shortcuts and next tweet', async ({ page }) => {
@@ -299,11 +321,16 @@ test('name lookup reload clears an earlier error when the language changes', asy
 
 test('catalog retains URL pagination and search, and embeds only the selected tweet', async ({ page }) => {
   await prepare(page);
+  let scriptRequests = 0;
+  page.on('request', request => {
+    if (request.url() === 'https://platform.twitter.com/widgets.js') scriptRequests += 1;
+  });
   await login(page, '/admin/annotations/catalog');
   await expect(page.locator('article')).toHaveCount(20);
   await expect(page.locator('article').first().getByText(/Eklenme:|Added:/)).toBeVisible();
   await expect(page.locator('article').first()).not.toContainText(/Tarih bilgisi yok|No date available/);
   await expect(page.locator('main iframe')).toHaveCount(0);
+  expect(scriptRequests).toBe(0);
   await expect(page.getByText(/Silinmiş tweet|Deleted tweet/, { exact: true })).toBeVisible();
   await expect(page.getByText(/Tweet kaydı eksik|Missing tweet record/, { exact: true })).toBeVisible();
   await page.getByRole('link', { name: /Sonraki|Next/, exact: true }).click();
@@ -317,6 +344,7 @@ test('catalog retains URL pagination and search, and embeds only the selected tw
   await expect(page.locator('article')).toHaveCount(1);
   await page.getByRole('button', { name: /Önizle|Preview/, exact: true }).click();
   await expect(page.locator('main iframe')).toHaveCount(1);
+  expect(scriptRequests).toBe(1);
   await page.locator('article').getByRole('link', { name: /Düzenle|Edit/, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/annotate/${tweetId}$`));
   await expect(page.getByLabel(/Başlık|Title/, { exact: false })).toHaveValue(fields.title);
