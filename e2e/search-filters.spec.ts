@@ -113,6 +113,22 @@ test.describe('shareable search filters', () => {
     });
   });
 
+  test('suggestions appear only after at least 3 letters', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await openFilters(page);
+    const input = page.getByRole('combobox', { name: 'İnsanlar', exact: true });
+    await input.click();
+    await expect(page.getByText('Önerileri görmek için en az 3 harf yazın.')).toBeVisible();
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await input.fill('Ad');
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await input.fill('Ada');
+    await expect(page.getByRole('option', { name: 'Ada (20)' })).toBeVisible();
+    await expect(page.getByText('Önerileri görmek için en az 3 harf yazın.')).toHaveCount(0);
+  });
+
   test('vocabulary errors have a usable retry instead of no-label fallback', async ({ page, request }) => {
     expect((await request.post(`${fixture}/__fixture__/fail-next`, {
       data: { session, endpoint: '/api/filter-vocabulary', status: 429 },
@@ -120,7 +136,7 @@ test.describe('shareable search filters', () => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
     await openFilters(page);
-    await page.getByRole('combobox', { name: 'İnsanlar', exact: true }).click();
+    await page.getByRole('combobox', { name: 'İnsanlar', exact: true }).fill('Ada');
     const alert = page.getByRole('alert').filter({ hasText: 'Filtre etiketleri yüklenemedi.' });
     await expect(alert).toBeVisible();
     await expect(page.getByText('Eşleşen etiket yok.')).toHaveCount(0);
