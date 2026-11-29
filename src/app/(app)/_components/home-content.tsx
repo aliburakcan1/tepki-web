@@ -7,12 +7,15 @@ import { useLanguage } from "@/context/language-provider";
 import { ReactNode } from "react";
 import { VideoGrid } from "@/components/video-grid";
 import { NavigationProvider, useNavigation } from "@/context/navigation-provider";
+import { SearchFilterControls } from "./search-filters";
+import { hasSearchFilters, type SearchFilters } from "@/lib/search-filters";
 
-function HomeContentInner({ query, children, trending }: {
-    query: string; children: ReactNode; trending: ReactNode;
+function HomeContentInner({ query, children, trending, filters }: {
+    query: string; children: ReactNode; trending: ReactNode; filters: SearchFilters | null;
 }) {
     const { t } = useLanguage();
     const { isPending } = useNavigation();
+    const searching = Boolean(query || (filters && hasSearchFilters(filters)));
 
     return (
         <div className="container max-w-screen-2xl mx-auto px-4 py-8">
@@ -23,16 +26,17 @@ function HomeContentInner({ query, children, trending }: {
             </section>
             
             <TagCloud />
+            <SearchFilterControls filters={filters} />
 
             {trending}
 
             <section className="my-12">
-                {query && (
+                {searching && (
                     <h2 className="text-3xl font-headline font-bold mb-8">
-                        {t.home.resultsFor} &quot;{query}&quot;
+                        {t.home.resultsFor} {query && <>&quot;{query}&quot;</>}
                     </h2>
                 )}
-                {query && <SearchSortSelector />}
+                {searching && <SearchSortSelector />}
                 {isPending ? (
                     <div className="space-y-8 animate-in fade-in duration-300">
                         <VideoGrid isLoading={true} videos={[]} />
@@ -45,12 +49,12 @@ function HomeContentInner({ query, children, trending }: {
     );
 }
 
-export function HomeContent({ query, children, trending = null }: {
-    query: string; children: ReactNode; trending?: ReactNode;
+export function HomeContent({ query, children, trending = null, filters = {} }: {
+    query: string; children: ReactNode; trending?: ReactNode; filters?: SearchFilters | null;
 }) {
     return (
         <NavigationProvider>
-            <HomeContentInner query={query} trending={trending}>
+            <HomeContentInner query={query} trending={trending} filters={filters}>
                 {children}
             </HomeContentInner>
         </NavigationProvider>

@@ -113,7 +113,13 @@ function load(relative, overrides = {}) {
   instance.filename = filename;
   instance.paths = Module._nodeModulePaths(path.dirname(filename));
   const originalRequire = instance.require.bind(instance);
-  instance.require = id => Object.hasOwn(overrides, id) ? overrides[id] : originalRequire(id);
+  instance.require = id => {
+    if (Object.hasOwn(overrides, id)) return overrides[id];
+    if (id === "./search-filters" || id === "@/lib/search-filters") {
+      return load(path.join("src", "lib", "search-filters.ts"));
+    }
+    return originalRequire(id);
+  };
   instance._compile(source, filename);
   return instance.exports;
 }
@@ -192,6 +198,55 @@ test("public server searches forward sorting and candidate scope", async () => {
     const result = await server.searchVideos("A name", 2, 12, "popular");
     assert.equal(result.candidate_limit, 77);
     assert.deepEqual(bodies[0], { query: "A name", page: 2, limit: 12, sort: "popular" });
+  } finally { global.fetch = previousFetch; }
+});
+
+test("filter URLs preserve query and sort, reset pages, and reject malformed values", () => {
+  const filters = load(path.join("src", "lib", "search-filters.ts"));
+  const params = new URLSearchParams("query=tepki&sort=popular&page=4&people=Ada&program=Cafe%CC%81");
+  assert.deepEqual(filters.readSearchFilters(params), { people: ["Ada"], program: ["Caf\u00e9"] });
+  const next = filters.writeSearchFilters(params, { people: ["Ada", "Grace"], sport: ["Football"] });
+  assert.equal(next.get("query"), "tepki");
+  assert.equal(next.get("sort"), "popular");
+  assert.equal(next.has("page"), false);
+  assert.deepEqual(filters.readSearchFilters(next), { people: ["Ada", "Grace"], sport: ["Football"] });
+  assert.equal(filters.filterHref("program", "A & B"), "/?program=A+%26+B");
+  for (const query of ["people=", "people=-", `sport=${"x".repeat(101)}`, Array(6).fill("people=Ada").join("&")]) {
+    assert.throws(() => filters.readSearchFilters(new URLSearchParams(query)), filters.InvalidSearchFilters);
+  }
+  assert.throws(() => filters.writeSearchFilters(params, { unknown: ["x"] }), filters.InvalidSearchFilters);
+  assert.throws(() => filters.writeSearchFilters(params, { people: "Ada" }), filters.InvalidSearchFilters);
+});
+
+test("filter search forwards the parsed URL shape and vocabulary failures remain errors", async () => {
+  const previousFetch = global.fetch;
+  const calls = [];
+  let response = { field: "people", items: [{ value: "Ada", count: 2 }], total: 1, has_more: false };
+  global.fetch = async (url, options) => {
+    calls.push([url, options]);
+    return { ok: true, status: 200, json: async () => options.method === "POST"
+      ? { videos: [], total: 0, has_more: false } : response };
+  };
+  try {
+    const filters = load(path.join("src", "lib", "search-filters.ts"));
+    const server = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": { videoLabels: () => [] },
+      "./backend-headers": { backendHeaders: () => new Headers() },
+      "next/headers": { cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() },
+    });
+    const parsed = filters.readSearchFilters(new URLSearchParams("people=Ada&people=Grace&sport=Football"));
+    await server.searchVideos("", 2, 12, "newest", parsed);
+    assert.deepEqual(JSON.parse(calls[0][1].body), {
+      query: "", page: 2, limit: 12, sort: "newest", filters: parsed,
+    });
+    assert.equal((await server.getFilterVocabulary("people", "Ad", 2)).items[0].count, 2);
+    assert.ok(calls[1][0].endsWith("/api/filter-vocabulary?field=people&q=Ad&page=2&limit=20"));
+    assert.equal(calls[1][1].cache, "no-store");
+    response = { ...response, items: [{ value: "Ada", count: -1 }] };
+    await assert.rejects(server.getFilterVocabulary("people"), /Invalid filter vocabulary/);
+    global.fetch = async () => ({ ok: false, status: 503 });
+    await assert.rejects(server.getFilterVocabulary("people"), /request failed/);
+    await assert.rejects(server.getFilterVocabulary("unknown"), /Invalid filter vocabulary request/);
   } finally { global.fetch = previousFetch; }
 });
 

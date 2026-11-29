@@ -9,6 +9,8 @@ import { SearchFallbackNotice } from "./_components/search-fallback-notice";
 import { TrendingSection, type TrendingLoadState } from "./_components/trending-section";
 import type { Metadata } from "next";
 import { parseSearchSort, type SearchSort } from "@/lib/search-sort";
+import { InvalidSearchFilters, hasSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from "@/lib/search-filters";
+import { FilteredEmptyState, SearchResultsStatus } from "./_components/search-filters";
 
 export const revalidate = 60; // Revalidate every 60 seconds
 
@@ -31,27 +33,32 @@ export const metadata: Metadata = {
 };
 
 // Cache the search/fetch to avoid multiple calls
-const getCachedVideos = cache(async (query: string, page: number, sort: SearchSort) => {
-    if (query) {
-        return await searchVideos(query, page, 12, sort);
+const getCachedVideos = cache(async (query: string, page: number, sort: SearchSort, filterKey: string) => {
+    const filters = readSearchFilters(new URLSearchParams(filterKey));
+    if (query || hasSearchFilters(filters)) {
+        return await searchVideos(query, page, 12, sort, filters);
     } else {
         return { ...await getLastAddedVideos(page), candidate_limit: null };
     }
 });
+
+type SearchRequestProps = { query: string; page: number; sort: SearchSort; filterKey: string };
 
 // Individual streaming video slot - uses CSS animation-delay for staggered effect
 async function StreamingVideoSlot({
     query,
     page,
     sort,
+    filterKey,
     index
 }: {
     query: string;
     page: number;
     sort: SearchSort;
+    filterKey: string;
     index: number;
 }) {
-    const { videos } = await getCachedVideos(query, page, sort);
+    const { videos } = await getCachedVideos(query, page, sort, filterKey);
     const video = videos[index];
 
     if (!video) return null;
@@ -67,12 +74,16 @@ async function StreamingVideoSlot({
 }
 
 // Pagination component that streams after videos
-async function StreamingPagination({ query, page, sort }: { query: string; page: number; sort: SearchSort }) {
-    if (!query) {
+async function StreamingPagination({ query, page, sort, filterKey }: SearchRequestProps) {
+    if (!query && !filterKey) {
         return null;
     }
 
-    const { videos, hasMore } = await getCachedVideos(query, page, sort);
+    const { videos, hasMore } = await getCachedVideos(query, page, sort, filterKey);
+
+    if (videos.length === 0 && filterKey) {
+        return <><FilteredEmptyState />{page > 1 && <Pagination hasMore={false} currentPage={page} />}</>;
+    }
 
     if (videos.length === 0 && page === 1) {
         return <EmptyVideoState suggestSearch />;
@@ -85,29 +96,32 @@ async function StreamingPagination({ query, page, sort }: { query: string; page:
     return null;
 }
 
-async function StreamingSearchFallbackNotice({ query, page, sort }: { query: string; page: number; sort: SearchSort }) {
-    if (!query) {
+async function StreamingSearchFallbackNotice({ query, page, sort, filterKey }: SearchRequestProps) {
+    if (!query && !filterKey) {
         return null;
     }
 
-    const results = await getCachedVideos(query, page, sort);
+    const results = await getCachedVideos(query, page, sort, filterKey);
     const fallbackUsed = 'fallback_used' in results && results.fallback_used === true;
-    return <SearchFallbackNotice fallbackUsed={fallbackUsed} candidateLimit={results.candidate_limit} />;
+    return <>
+        {'total' in results && <SearchResultsStatus total={results.total} page={page} exact={results.total_is_exact === true} />}
+        <SearchFallbackNotice fallbackUsed={fallbackUsed} candidateLimit={results.candidate_limit} />
+    </>;
 }
 
 // Grid container with streaming slots
-async function StreamingVideoGrid({ query, page, sort }: { query: string; page: number; sort: SearchSort }) {
-    const { videos } = await getCachedVideos(query, page, sort);
+async function StreamingVideoGrid({ query, page, sort, filterKey }: SearchRequestProps) {
+    const { videos } = await getCachedVideos(query, page, sort, filterKey);
 
     if (videos.length === 0) {
-        return query ? null : <EmptyVideoState />;
+        return query || filterKey ? null : <EmptyVideoState />;
     }
 
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {videos.map((video, index) => (
                 <Suspense key={video.id} fallback={<VideoSkeleton />}>
-                    <StreamingVideoSlot query={query} page={page} sort={sort} index={index} />
+                    <StreamingVideoSlot query={query} page={page} sort={sort} filterKey={filterKey} index={index} />
                 </Suspense>
             ))}
         </div>
@@ -125,32 +139,40 @@ async function TrendingSlot() {
 }
 
 export default async function HomePage({ searchParams }: {
-    searchParams?: Promise<{
-        query?: string;
-        page?: string;
-        sort?: string;
-    }>;
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
     const params = await searchParams;
-    const query = params?.query || '';
-    const page = Number(params?.page) || 1;
-    const sort = parseSearchSort(params?.sort);
-    const trending = query ? null : <Suspense fallback={null}><TrendingSlot /></Suspense>;
+    const urlParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params ?? {})) {
+        for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) urlParams.append(key, item);
+    }
+    const query = urlParams.get('query') || '';
+    const page = Number(urlParams.get('page')) || 1;
+    const sort = parseSearchSort(urlParams.get('sort') ?? undefined);
+    let filters: SearchFilters;
+    try {
+        filters = readSearchFilters(urlParams);
+    } catch (error) {
+        if (!(error instanceof InvalidSearchFilters)) throw error;
+        return <HomeContent query={query} filters={null}>{null}</HomeContent>;
+    }
+    const filterKey = writeSearchFilters(new URLSearchParams(), filters).toString();
+    const trending = query || filterKey ? null : <Suspense fallback={null}><TrendingSlot /></Suspense>;
 
     return (
-        <HomeContent query={query} trending={trending}>
+        <HomeContent query={query} trending={trending} filters={filters}>
             <Suspense fallback={null}>
-                <StreamingSearchFallbackNotice query={query} page={page} sort={sort} />
+                <StreamingSearchFallbackNotice query={query} page={page} sort={sort} filterKey={filterKey} />
             </Suspense>
-            <Suspense key={`${query}-${page}-${sort}`} fallback={
+            <Suspense key={`${query}-${page}-${sort}-${filterKey}`} fallback={
                 <div className="space-y-8 animate-in fade-in duration-300">
                     <VideoGrid isLoading={true} videos={[]} />
                 </div>
             }>
-                <StreamingVideoGrid query={query} page={page} sort={sort} />
+                <StreamingVideoGrid query={query} page={page} sort={sort} filterKey={filterKey} />
             </Suspense>
             <Suspense fallback={null}>
-                <StreamingPagination query={query} page={page} sort={sort} />
+                <StreamingPagination query={query} page={page} sort={sort} filterKey={filterKey} />
             </Suspense>
         </HomeContent>
     );

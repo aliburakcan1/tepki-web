@@ -10,6 +10,7 @@ import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
 import { parseSearchSort } from "@/lib/search-sort";
 import { Label } from "@/components/ui/label";
+import { FILTER_FIELDS } from "@/lib/search-filters";
 
 export function SearchHandler() {
     const router = useRouter();
@@ -34,8 +35,12 @@ export function SearchHandler() {
         
         // Navigate immediately without waiting for logging
         startTransition(() => {
-            if (query) {
-                const params = new URLSearchParams({ query, sort });
+            const params = new URLSearchParams(searchParams.toString());
+            params.delete('page');
+            params.set('sort', sort);
+            if (query) params.set('query', query);
+            else params.delete('query');
+            if (query || FILTER_FIELDS.some(field => params.getAll(field).length)) {
                 router.push(`/?${params.toString()}`);
             } else {
                 router.push('/');

@@ -1,8 +1,10 @@
 const http = require("node:http");
 
 const failures = new Map();
+const searchRequests = new Map();
 const injectableEndpoints = new Set([
   "/api/get_popular_videos", "/api/suggestions", "/api/get_video_details",
+  "/api/videos", "/api/filter-vocabulary",
 ]);
 
 const videos = Array.from({ length: 25 }, (_, index) => ({
@@ -10,6 +12,9 @@ const videos = Array.from({ length: 25 }, (_, index) => ({
   title: `Fixture video ${25 - index}`,
   timestamp: index + 1,
   views: (index % 13) * 100,
+  people: [index < 20 ? "Ada" : "Grace"],
+  program: [index % 2 ? "First show" : "Second show"],
+  sport: [index % 3 ? "Football" : "Basketball"],
   url: `https://x.com/i/status/${1900000000000000000n + BigInt(25 - index)}`,
   ...(index === 0 ? { author_username: "fixture_source" } : {}),
   ...(index === 1 ? { author_username: "bad/name", program: ["First show", "Second show"], art: ["Painting", "Theatre"] } : {}),
@@ -32,6 +37,9 @@ http.createServer(async (request, response) => {
     response.end(JSON.stringify(data));
   };
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
+  if (url.pathname === "/__fixture__/search-request") {
+    return send(200, searchRequests.get(url.searchParams.get("session")) ?? null);
+  }
   if (request.method === "POST" && url.pathname === "/__fixture__/fail-next") {
     let body = "";
     for await (const chunk of request) body += chunk;
@@ -70,6 +78,26 @@ http.createServer(async (request, response) => {
   }
   if (request.url === "/api/suggestions") {
     return send(200, { people: [], tags: ["fixture"], program: [], music: [], animal: [], sport: [] });
+  }
+  if (request.method === "GET" && url.pathname === "/api/filter-vocabulary") {
+    const field = url.searchParams.get("field");
+    if (!["people", "program", "sport"].includes(field)) return send(422, { detail: "Invalid field" });
+    const entries = new Map();
+    for (const video of videos) {
+      for (const value of Array.isArray(video[field]) ? video[field] : [video[field]]) {
+        const entry = entries.get(value) ?? new Set();
+        entry.add(video.tweet_id);
+        entries.set(value, entry);
+      }
+    }
+    const prefix = (url.searchParams.get("q") ?? "").toLowerCase();
+    const items = [...entries].filter(([value]) => value.toLowerCase().startsWith(prefix)
+      || (field === "people" && value === "Ada" && "character".startsWith(prefix)))
+      .map(([value, ids]) => ({ value, count: ids.size })).sort((a, b) => a.value.localeCompare(b.value));
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    const start = (page - 1) * limit;
+    return send(200, { field, items: items.slice(start, start + limit), total: items.length, has_more: start + limit < items.length });
   }
   if (request.method === "GET" && url.pathname === "/api/trending") {
     return send(200, { videos: videos.slice(0, 3), source: "curated", ends_at: "2030-12-01T00:00:00Z" });
@@ -118,8 +146,18 @@ http.createServer(async (request, response) => {
     return send(200, { videos: videos.slice(0, limit) });
   }
   if (url.pathname === "/api/videos" || url.pathname === "/api/similar_videos") {
-    const matches = videos.filter(video => video.tweet_id !== query.tweet_id);
+    const filters = query.filters ?? {};
+    if (Object.keys(filters).some(field => !["people", "program", "sport"].includes(field)
+      || !Array.isArray(filters[field]) || filters[field].length > 5)) return send(422, { detail: "Invalid filters" });
+    const normalized = value => value.trim().normalize("NFC").toLowerCase();
+    const matches = videos.filter(video => video.tweet_id !== query.tweet_id
+      && Object.entries(filters).every(([field, values]) => !values.length || values.some(value => {
+        const wanted = field === "people" && normalized(value) === "character" ? "ada" : normalized(value);
+        const labels = Array.isArray(video[field]) ? video[field] : [video[field]];
+        return labels.some(label => normalized(label) === wanted);
+      })));
     if (url.pathname === "/api/videos") {
+      searchRequests.set(request.headers["x-session-id"], query);
       const sort = query.sort ?? "relevance";
       if (!["relevance", "newest", "popular"].includes(sort)) return send(422, { detail: "Invalid search sort" });
       if (sort !== "relevance") {
@@ -130,7 +168,10 @@ http.createServer(async (request, response) => {
     return send(200, {
       videos: matches.slice(skip, skip + limit), total: matches.length,
       has_more: skip + limit < matches.length, total_is_exact: true,
-      ...(url.pathname === "/api/videos" ? { candidate_limit: 500, search_backend: "qdrant", fallback_used: false, total_is_exact: false } : {}),
+      ...(url.pathname === "/api/videos" ? {
+        candidate_limit: query.query ? 500 : null,
+        search_backend: query.query ? "qdrant" : "mongodb", fallback_used: false, total_is_exact: !query.query,
+      } : {}),
     });
   }
   return send(200, { videos: videos.slice(skip, skip + limit), has_more: skip + limit < videos.length });

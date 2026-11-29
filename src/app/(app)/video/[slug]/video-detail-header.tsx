@@ -5,6 +5,7 @@ import { CATEGORY_EMOJIS } from "@/lib/constants";
 import Link from "next/link";
 import { useLanguage } from "@/context/language-provider";
 import { useAuth } from "@/context/auth-provider";
+import { filterHref } from "@/lib/search-filters";
 
 interface VideoDetailHeaderProps {
     video: Video;
@@ -32,14 +33,14 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
                 {video.people && video.people.filter(p => p !== '-').length > 0 && (
                     <span>{CATEGORY_EMOJIS.people} {video.people.filter(p => p !== '-').map((person, i) => (
                         <span key={person}>
-                            <Link href={`/?query=${encodeURIComponent(person)}`} className="hover:text-primary hover:underline transition-colors">{person}</Link>
+                            <Link href={filterHref('people', person)} className="hover:text-primary hover:underline transition-colors">{person}</Link>
                             {i < video.people!.filter(p => p !== '-').length - 1 && ', '}
                         </span>
                     ))}</span>
                 )}
                 {video.program && video.program.length > 0 && (
                     <span>{CATEGORY_EMOJIS.program} {video.program.map((program, i) => (
-                        <span key={program}><Link href={`/?query=${encodeURIComponent(program)}`} className="hover:text-primary hover:underline transition-colors">{program}</Link>{i < video.program!.length - 1 && ', '}</span>
+                        <span key={program}><Link href={filterHref('program', program)} className="hover:text-primary hover:underline transition-colors">{program}</Link>{i < video.program!.length - 1 && ', '}</span>
                     ))}</span>
                 )}
                 {video.music && video.music.filter(m => m !== '-').length > 0 && (
@@ -61,7 +62,7 @@ export function VideoDetailHeader({ video }: VideoDetailHeaderProps) {
                 {video.sport && video.sport.filter(s => s !== '-').length > 0 && (
                     <span>{CATEGORY_EMOJIS.sport} {video.sport.filter(s => s !== '-').map((sport, i) => (
                         <span key={sport}>
-                            <Link href={`/?query=${encodeURIComponent(sport)}`} className="hover:text-primary hover:underline transition-colors">{sport}</Link>
+                            <Link href={filterHref('sport', sport)} className="hover:text-primary hover:underline transition-colors">{sport}</Link>
                             {i < video.sport!.filter(s => s !== '-').length - 1 && ', '}
                         </span>
                     ))}</span>
