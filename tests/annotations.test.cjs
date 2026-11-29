@@ -5,30 +5,37 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
-test("public previews render only video widgets while admin previews retain full tweets", async () => {
-  const previousWindow = global.window;
+test("public previews render media-only blockquotes while admin previews retain full tweets", async () => {
+  const previous = { window: global.window, document: global.document, MutationObserver: global.MutationObserver };
   const calls = [];
-  const element = {};
+  let rendered = false;
+  let notify = () => {};
+  const makeNode = () => ({ dataset: {}, children: [], appendChild(child) { this.children.push(child); } });
+  const element = { ...makeNode(), querySelector: () => (rendered ? {} : null) };
+  global.document = { createElement: makeNode };
+  global.MutationObserver = class { constructor(callback) { notify = callback; } observe() {} disconnect() {} };
   global.window = {
     setTimeout, clearTimeout,
     twttr: { widgets: {
-      createVideo: async (...args) => { calls.push(["video", ...args]); return element; },
+      load: (target) => { calls.push(["load", target]); rendered = true; notify(); },
       createTweet: async (...args) => { calls.push(["tweet", ...args]); return element; },
     } },
   };
   try {
     const { renderVideo, renderTweet } = load("src/lib/twitter-widgets.ts");
     await renderVideo("123", element);
+    const quote = element.children[0];
+    assert.equal(quote.className, "twitter-tweet");
+    assert.equal(quote.children.length, 1);
+    assert.equal(quote.children[0].href, "https://twitter.com/x/status/123");
+    assert.equal(quote.textContent, undefined);
     await renderTweet("456", element, { theme: "dark" });
     assert.deepEqual(calls, [
-      ["video", "123", element, { dnt: true }],
+      ["load", element],
       ["tweet", "456", element, { theme: "dark", dnt: true }],
     ]);
-    global.window.twttr.widgets.createVideo = async () => null;
-    await assert.rejects(renderVideo("789", element), /could not be rendered/);
-    assert.equal(calls.length, 2);
   } finally {
-    global.window = previousWindow;
+    Object.assign(global, previous);
   }
 });
 

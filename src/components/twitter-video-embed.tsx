@@ -57,7 +57,7 @@ function TwitterVideoEmbed({ tweetId, title }: TwitterVideoEmbedProps) {
   }, [shouldLoad, tweetId]);
 
   return (
-    <div ref={containerRef} data-x-embed={tweetId} className="relative min-h-[320px] w-full">
+    <div ref={containerRef} data-x-embed={tweetId} className={status === "ready" ? "relative w-full" : "relative min-h-[320px] w-full"}>
       {status !== "ready" && (
         <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 bg-muted p-6 text-center">
           <p className="font-medium">{title}</p>

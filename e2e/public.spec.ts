@@ -372,13 +372,17 @@ test.describe('public pages', () => {
         contentType: 'application/javascript',
         body: `window.twttr = { widgets: {
           createTweet: () => { throw new Error('Public cards must not render full tweets'); },
-          createVideo: async (id, element, options) => {
-          const frame = document.createElement('iframe');
-          frame.title = 'Controlled X preview'; frame.dataset.tweetId = id;
-          frame.dataset.dnt = String(options.dnt);
-          frame.style.width = '100%'; frame.style.height = '320px';
-          element.appendChild(frame); return frame;
-        } } };`,
+          load: element => {
+            const quote = element.querySelector('blockquote.twitter-tweet');
+            if (!quote || quote.textContent.trim()) throw new Error('Public cards must render media-only blockquotes');
+            const frame = document.createElement('iframe');
+            frame.title = 'Controlled X preview';
+            frame.dataset.tweetId = quote.querySelector('a').href.split('/').pop();
+            frame.dataset.dnt = quote.dataset.dnt;
+            frame.style.width = '100%'; frame.style.height = '320px';
+            setTimeout(() => element.appendChild(frame), 0);
+          }
+        } };`,
       });
     });
     await page.goto('/?query=fixture');
@@ -420,7 +424,7 @@ test.describe('public pages', () => {
       contentType: 'application/javascript',
       body: `window.twttr = { widgets: {
         createTweet: () => { throw new Error('Full tweets are not allowed'); },
-        createVideo: () => new Promise(() => {})
+        load: () => {}
       } };`,
     }));
     await page.goto('/?query=fixture');

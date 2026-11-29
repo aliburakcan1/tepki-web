@@ -6,7 +6,7 @@ type WidgetRenderer = (
 
 interface TwitterWidgets {
   createTweet: WidgetRenderer;
-  createVideo: WidgetRenderer;
+  load: (element?: HTMLElement) => void;
 }
 
 declare global {
@@ -63,7 +63,7 @@ function loadTwitterWidgets(): Promise<TwitterWidgets> {
 }
 
 async function renderWidget(
-  method: keyof TwitterWidgets,
+  method: "createTweet",
   tweetId: string,
   element: HTMLElement,
   options: { theme?: "dark" | "light" } = {},
@@ -89,6 +89,31 @@ export function renderTweet(tweetId: string, element: HTMLElement, options: { th
   return renderWidget("createTweet", tweetId, element, options);
 }
 
-export function renderVideo(tweetId: string, element: HTMLElement) {
-  return renderWidget("createVideo", tweetId, element);
+// A blockquote without tweet text or author makes X render only the media;
+// createTweet/createVideo fetch the tweet and always draw the full card.
+export async function renderVideo(tweetId: string, element: HTMLElement): Promise<void> {
+  const widgets = await loadTwitterWidgets();
+  const quote = document.createElement("blockquote");
+  quote.className = "twitter-tweet";
+  quote.dataset.dnt = "true";
+  quote.dataset.mediaMaxWidth = "560";
+  const link = document.createElement("a");
+  link.href = `https://twitter.com/x/status/${encodeURIComponent(tweetId)}`;
+  quote.appendChild(link);
+  element.appendChild(quote);
+
+  await new Promise<void>((resolve, reject) => {
+    const observer = new MutationObserver(() => {
+      if (!element.querySelector("iframe")) return;
+      window.clearTimeout(timeout);
+      observer.disconnect();
+      resolve();
+    });
+    const timeout = window.setTimeout(() => {
+      observer.disconnect();
+      reject(new Error("X widget rendering timed out"));
+    }, timeoutMs);
+    observer.observe(element, { childList: true, subtree: true });
+    widgets.load(element);
+  });
 }
