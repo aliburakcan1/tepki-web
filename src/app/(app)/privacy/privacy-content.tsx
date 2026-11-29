@@ -26,7 +26,7 @@ const notice = {
         title: "Ziyaret ve etkileşim kayıtları",
         paragraphs: [
           "Sayfa görüntüleme, arama, gezinme ve video etkileşimlerini hizmeti çalıştırmak, kullanımı anlamak ve sorunları incelemek için kaydederiz. Gönderilen alanlar olay türü, ziyaretçi veya hesap kimliği, sayfa yolu, varsa video kimliği, arama metni, zaman damgası ve işleme bağlı metaveridir; metaveri etiket, kategori, kaynak, sıra, sıralama, işlem veya hedef içerebilir. Arama metni ham olarak gönderilir ve günlüklerde yer alabilir.",
-          "Bir sekmedeki ilk sayfa görüntülemesinde varsa yönlendiren sitenin yalnızca alan adı ile utm_source, utm_medium ve utm_campaign değerleri gönderilir. Tarayıcının user-agent bilgisi sunucuya iletilir ve bundan bir bot işareti türetilir.",
+          "Bir sekmedeki ilk sayfa görüntülemesinde varsa yönlendiren sitenin yalnızca alan adı ile utm_source, utm_medium ve utm_campaign değerleri gönderilir. Tarayıcının user-agent bilgisi sunucuya iletilir ve bundan bir bot işareti türetilir. IP adresi gibi bağlantı bilgileri sunuculara iletilebilir ve istek sınırlandırmada kullanılabilir.",
         ],
       },
       {
@@ -68,7 +68,7 @@ const notice = {
         title: "Visit and interaction records",
         paragraphs: [
           "We record page views, searches, navigation and video interactions to operate the service, understand usage and investigate problems. Sent fields include the event type, visitor or account ID, page path, video ID when relevant, search text, timestamp and action-specific metadata; metadata can include a tag, category, source, position, sort order, action or destination. Search text is sent in raw form and may appear in logs.",
-          "On the first page view in a tab, the referring site's hostname only and any utm_source, utm_medium and utm_campaign values are sent. The browser user agent is forwarded to the service and used to derive a bot flag.",
+          "On the first page view in a tab, the referring site's hostname only and any utm_source, utm_medium and utm_campaign values are sent. The browser user agent is forwarded to the service and used to derive a bot flag. Connection information such as an IP address may reach the servers and be used for rate limiting.",
         ],
       },
       {

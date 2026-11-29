@@ -147,6 +147,7 @@ test.describe('public pages', () => {
     await expect(notice).toContainText('30 gün');
     await expect(notice).toContainText('365 gün');
     await expect(notice).toContainText('Arama metni ham olarak gönderilir');
+    await expect(notice).toContainText('IP adresi');
     await expect(notice).toContainText('kesin saklama süresi henüz doğrulanmamıştır');
     await expect(notice.getByRole('link', { name: 'tepkiapp@gmail.com' })).toHaveAttribute('href', 'mailto:tepkiapp@gmail.com');
 
@@ -154,6 +155,7 @@ test.describe('public pages', () => {
     await page.getByRole('menuitem', { name: /English/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy and cookie notice' })).toBeVisible();
     await expect(notice).toContainText('Search text is sent in raw form');
+    await expect(notice).toContainText('IP address');
     await expect(notice).toContainText('event and service logs has not yet been verified');
     for (const provider of ['Firebase', 'New Relic', 'X']) await expect(notice).toContainText(provider);
     for (const path of ['/login', '/signup']) {
