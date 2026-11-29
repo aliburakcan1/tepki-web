@@ -2,6 +2,7 @@
 // This is used by Server Actions and Server Components
 
 import { cache } from 'react';
+import { randomUUID } from 'node:crypto';
 import { cookies, headers as requestHeaders } from 'next/headers';
 import { videoLabels } from './video-labels';
 import type { SearchSort } from './search-sort';
@@ -10,6 +11,7 @@ import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult,
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 const USER_ID_COOKIE = 'tepki_user_id';
+const SECTION_REQUEST_TIMEOUT_MS = 10_000;
 
 // Shared HTTP agent for connection reuse
 const fetchOptions: RequestInit = {
@@ -24,10 +26,26 @@ type BackendResult = { ok: true; status: number; data: any } | { ok: false; stat
 
 async function requestBackend(endpoint: string, options: BackendFetchOptions = {}): Promise<BackendResult> {
   const { skipSession, ...fetchOpts } = options;
+  const started = performance.now();
+  const correlationId = randomUUID();
+  let status: number | null = null;
+  const logFailure = (reason: string) => {
+    console.error(JSON.stringify({
+      event: 'backend_request_failed',
+      endpoint: endpoint.split('?')[0],
+      status,
+      duration_ms: Math.round(performance.now() - started),
+      correlation_id: correlationId,
+      reason,
+    }));
+  };
 
   const headers = new Headers(skipSession ? undefined : backendHeaders(await requestHeaders()));
   new Headers(fetchOpts.headers).forEach((value, key) => headers.set(key, value));
   headers.set('Content-Type', 'application/json');
+  const cacheable = fetchOpts.cache !== 'no-store'
+    && (fetchOpts.method === 'GET' || !fetchOpts.method || skipSession);
+  if (!cacheable) headers.set('X-Correlation-Id', correlationId);
 
   // Only read cookies if we need session ID (this makes the request dynamic)
   if (!skipSession) {
@@ -40,22 +58,22 @@ async function requestBackend(endpoint: string, options: BackendFetchOptions = {
 
   try {
     const url = `${API_BASE_URL}${endpoint}`;
-
     const response = await fetch(url, {
       ...fetchOptions,
       ...fetchOpts,
       headers,
-      next: fetchOpts.cache !== 'no-store' && (fetchOpts.method === 'GET' || !fetchOpts.method || skipSession)
-        ? { revalidate: 60 }
-        : undefined,
+      next: cacheable ? { revalidate: 60 } : undefined,
     });
 
+    status = response.status;
     if (!response.ok) {
+      logFailure('http');
       return { ok: false, status: response.status };
     }
     return { ok: true, status: response.status, data: await response.json() };
   } catch (error) {
-    return { ok: false, status: null };
+    logFailure(error instanceof Error ? error.name : 'unknown');
+    return { ok: false, status };
   }
 }
 
@@ -73,9 +91,9 @@ function transformVideo(apiVideo: any): Video {
     tags: apiVideo.tags || [],
     views: apiVideo.views || 0,
     added_at: apiVideo.added_at,
-    description: apiVideo.description || 'No description available.',
-    duration: apiVideo.duration || 'N/A',
-    author: apiVideo.author || 'Unknown Author',
+    description: apiVideo.description || undefined,
+    duration: apiVideo.duration || undefined,
+    author: apiVideo.author || undefined,
     author_username: apiVideo.author_username,
     people: Array.isArray(apiVideo.people) ? apiVideo.people : [],
     program: videoLabels(apiVideo.program),
@@ -117,9 +135,10 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
 export const getPopularVideos = async (days: number = 7, limit: number = 12, period?: 'year'): Promise<Video[]> => {
   const response: { videos: any[] } | null = await fetchFromBackend('/api/get_popular_videos', {
     method: 'POST',
-    body: JSON.stringify({ days, limit, period })
+    body: JSON.stringify({ days, limit, period }),
+    signal: AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS),
   });
-  if (!response || !response.videos) return [];
+  if (!response || !Array.isArray(response.videos)) throw new Error('Popular videos request failed');
   return response.videos.map(transformVideo);
 };
 
@@ -128,9 +147,10 @@ export const getTrendingVideos = async (limit: number = 12): Promise<{ videos: V
     await fetchFromBackend(`/api/trending?limit=${limit}`, {
       method: 'GET',
       skipSession: true,
+      signal: AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS),
     });
   if (!response || !Array.isArray(response.videos)) {
-    return { videos: [], source: 'popular', endsAt: null };
+    throw new Error('Trending videos request failed');
   }
   return {
     videos: response.videos.map(transformVideo),
@@ -173,9 +193,9 @@ export const getLastAddedVideos = async (page: number = 1, limit: number = 12): 
 };
 
 // In-flight request deduplication for video details
-const videoDetailsInFlight = new Map<string, Promise<Video | undefined>>();
+const videoDetailsInFlight = new Map<string, Promise<Video>>();
 
-export const getVideoDetails = async (id: string): Promise<Video | undefined> => {
+export const getVideoDetails = async (id: string): Promise<Video> => {
   // Check if there's already an in-flight request for this ID
   const existingRequest = videoDetailsInFlight.get(id);
   if (existingRequest) {
@@ -186,8 +206,11 @@ export const getVideoDetails = async (id: string): Promise<Video | undefined> =>
     const response: VideoDetailResponse | null = await fetchFromBackend('/api/get_video_details', {
       method: 'POST',
       body: JSON.stringify({ tweet_id: id }),
+      signal: AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS),
     });
-    if (!response) return undefined;
+    if (!response || typeof response.tweet_id !== 'string' || typeof response.title !== 'string') {
+      throw new Error('Video details request failed');
+    }
     return transformVideo(response);
   })();
 
@@ -268,9 +291,14 @@ export const getSimilarVideos = async (id: string, limit: number = 6): Promise<S
 export const getTags = async (): Promise<Tag[]> => {
   const response: SuggestionResponse | null = await fetchFromBackend('/api/suggestions', {
     method: 'POST',
-    body: JSON.stringify({})
+    body: JSON.stringify({}),
+    signal: AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS),
   });
-  if (!response) return [];
+  if (!response || !(['people', 'tags', 'program', 'music', 'animal', 'sport'] as const).every(
+    category => Array.isArray(response[category])
+  )) {
+    throw new Error('Tags request failed');
+  }
 
   const categorizedTags: { name: string, category: string }[] = [];
   Object.entries(response).forEach(([category, tags]) => {

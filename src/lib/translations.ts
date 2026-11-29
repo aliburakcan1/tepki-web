@@ -34,6 +34,8 @@ export const translations = {
       searchingFor: 'aranıyor',
       loadingVideos: 'Videolar yükleniyor...',
       pleaseWait: 'İçeriği getirirken lütfen bekleyin',
+      noTrending: 'Henüz yükselen video yok.',
+      noTags: 'Henüz gösterilecek etiket yok.',
     },
     // Search
     search: {
@@ -50,6 +52,10 @@ export const translations = {
     errors: {
       requestFailed: 'İçerik yüklenemedi. Lütfen tekrar deneyin.',
       retry: 'Tekrar dene',
+      popularFailed: 'Popüler videolar yüklenemedi.',
+      trendingFailed: 'Yükselen videolar yüklenemedi.',
+      tagsFailed: 'Etiketler yüklenemedi.',
+      detailsFailed: 'Video detayları yüklenemedi.',
     },
     // Popular Page
     popular: {
@@ -59,6 +65,7 @@ export const translations = {
       weekly: 'Haftalık',
       monthly: 'Aylık',
       yearly: 'Bu yıl',
+      noVideos: 'Popüler video bulunamadı.',
     },
     // Last Added Page
     lastAdded: {
@@ -103,12 +110,14 @@ export const translations = {
       download: 'İndir',
       linkCopied: 'Link Kopyalandı!',
       linkCopiedDesc: 'Video linki panonuza kopyalandı.',
-      generatingDownload: 'İndirme Linki Oluşturuluyor...',
+      copyFailed: 'Link kopyalanamadı',
+      copyManually: 'Linki seçip elle kopyalayabilirsiniz:',
+      generatingDownload: 'İndirme başlatılıyor...',
       pleaseWait: 'Lütfen bekleyin.',
-      downloadReady: 'İndirme Hazır',
-      downloadReadyDesc: 'İndirmeniz kısa süre içinde başlayacak.',
+      downloadReady: 'İndirme başladı',
+      downloadReadyDesc: 'Dosya tarayıcınıza gönderildi.',
       downloadFailed: 'İndirme Başarısız',
-      downloadFailedDesc: 'Bu video için indirme linki alınamadı.',
+      downloadFailedDesc: 'Video indirilemedi. Lütfen tekrar deneyin.',
       loadingDetails: 'Detaylar yükleniyor...',
       close: 'Kapat',
     },
@@ -198,6 +207,8 @@ export const translations = {
       searchingFor: 'Searching for',
       loadingVideos: 'Loading videos...',
       pleaseWait: 'Please wait while we fetch the content',
+      noTrending: 'There are no trending videos yet.',
+      noTags: 'There are no tags to show yet.',
     },
     // Search
     search: {
@@ -214,6 +225,10 @@ export const translations = {
     errors: {
       requestFailed: 'Content could not be loaded. Please try again.',
       retry: 'Try again',
+      popularFailed: 'Popular videos could not be loaded.',
+      trendingFailed: 'Trending videos could not be loaded.',
+      tagsFailed: 'Tags could not be loaded.',
+      detailsFailed: 'Video details could not be loaded.',
     },
     // Popular Page
     popular: {
@@ -223,6 +238,7 @@ export const translations = {
       weekly: 'Weekly',
       monthly: 'Monthly',
       yearly: 'This year',
+      noVideos: 'No popular videos found.',
     },
     // Last Added Page
     lastAdded: {
@@ -267,12 +283,14 @@ export const translations = {
       download: 'Download video',
       linkCopied: 'Link Copied!',
       linkCopiedDesc: 'Video link has been copied to your clipboard.',
-      generatingDownload: 'Generating Download Link...',
+      copyFailed: 'Could not copy link',
+      copyManually: 'Select and copy the link manually:',
+      generatingDownload: 'Starting download...',
       pleaseWait: 'Please wait.',
-      downloadReady: 'Download Ready',
-      downloadReadyDesc: 'Your download will begin shortly.',
+      downloadReady: 'Download started',
+      downloadReadyDesc: 'The file was handed to your browser.',
       downloadFailed: 'Download Failed',
-      downloadFailedDesc: 'Could not get a download link for this video.',
+      downloadFailedDesc: 'The video could not be downloaded. Please try again.',
       loadingDetails: 'Loading details...',
       close: 'Close',
     },

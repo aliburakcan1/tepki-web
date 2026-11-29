@@ -4,14 +4,12 @@ import { Logo } from "@/components/logo";
 import { TagCloud } from "@/components/tag-cloud";
 import { SearchHandler, SearchSortSelector } from "./search-handler";
 import { useLanguage } from "@/context/language-provider";
-import { Loader2 } from "lucide-react";
 import { ReactNode } from "react";
 import { VideoGrid } from "@/components/video-grid";
 import { NavigationProvider, useNavigation } from "@/context/navigation-provider";
-import type { Video } from "@/lib/types";
 
-function HomeContentInner({ query, page, children, trending }: {
-    query: string; page: number; children: ReactNode; trending: Video[];
+function HomeContentInner({ query, children, trending }: {
+    query: string; children: ReactNode; trending: ReactNode;
 }) {
     const { t } = useLanguage();
     const { isPending } = useNavigation();
@@ -26,14 +24,7 @@ function HomeContentInner({ query, page, children, trending }: {
             
             <TagCloud />
 
-            {trending.length > 0 && (
-                <section className="my-12" aria-labelledby="trending-heading">
-                    <h2 id="trending-heading" className="text-3xl font-headline font-bold mb-6">
-                        {t.home.trendingTitle}
-                    </h2>
-                    <VideoGrid videos={trending} isLoading={false} />
-                </section>
-            )}
+            {trending}
 
             <section className="my-12">
                 {query && (
@@ -54,12 +45,12 @@ function HomeContentInner({ query, page, children, trending }: {
     );
 }
 
-export function HomeContent({ query, page, children, trending = [] }: {
-    query: string; page: number; children: ReactNode; trending?: Video[];
+export function HomeContent({ query, children, trending = null }: {
+    query: string; children: ReactNode; trending?: ReactNode;
 }) {
     return (
         <NavigationProvider>
-            <HomeContentInner query={query} page={page} trending={trending}>
+            <HomeContentInner query={query} trending={trending}>
                 {children}
             </HomeContentInner>
         </NavigationProvider>
