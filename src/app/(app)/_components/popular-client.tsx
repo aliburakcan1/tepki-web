@@ -1,8 +1,8 @@
 'use client'
 
-import { VideoGrid } from "@/components/video-grid";
 import { VideoCard } from "@/components/video-card";
 import { VideoSkeleton } from "@/components/twitter-video-embed";
+import { SectionError } from "@/components/section-error";
 import { Button } from "@/components/ui/button";
 import type { Video } from "@/lib/types";
 import { getPopularVideosAction } from "@/app/actions";
@@ -11,6 +11,7 @@ import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 
 type Filter = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type PopularLoadState = { status: 'success'; videos: Video[] } | { status: 'error' };
 
 // Streaming video item with staggered animation
 function StreamingVideoItem({ video, index, isVisible }: { video: Video; index: number; isVisible: boolean }) {
@@ -60,8 +61,7 @@ function StreamingPopularGrid({ videos, isLoading }: { videos: Video[]; isLoadin
     if (videos.length === 0) {
         return (
             <div className="text-center py-16 animate-in fade-in duration-500">
-                <p className="text-xl text-muted-foreground">{t.videoGrid.noVideos}</p>
-                <p className="text-sm text-muted-foreground mt-2">{t.videoGrid.tryDifferent}</p>
+                <p className="text-xl text-muted-foreground">{t.popular.noVideos}</p>
             </div>
         );
     }
@@ -80,8 +80,8 @@ function StreamingPopularGrid({ videos, isLoading }: { videos: Video[]; isLoadin
     );
 }
 
-export default function PopularClient({ initialVideos }: { initialVideos: Video[] }) {
-    const [videos, setVideos] = useState<Video[]>(initialVideos);
+export default function PopularClient({ initialState }: { initialState: PopularLoadState }) {
+    const [state, setState] = useState<PopularLoadState>(initialState);
     const [activeFilter, setActiveFilter] = useState<Filter>('weekly');
     const [isPending, startTransition] = useTransition();
     const [streamKey, setStreamKey] = useState(0);
@@ -95,12 +95,11 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
         { value: 'yearly', label: t.popular.yearly, days: 7, period: 'year' },
     ];
 
-    const handleFilterChange = (filter: Filter) => {
+    const loadFilter = (filter: Filter, logSelection = true) => {
         setActiveFilter(filter);
-        
-        // Log the filter change
         const selectedFilter = filters.find(f => f.value === filter);
-        if (selectedFilter) {
+        if (!selectedFilter) return;
+        if (logSelection) {
             logClick('navigation_click', undefined, {
                 filter_type: filter,
                 ...(selectedFilter.period ? { filter_period: selectedFilter.period } : { filter_days: selectedFilter.days }),
@@ -108,12 +107,13 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
                 action: 'filter_change'
             });
         }
-        
         startTransition(async () => {
-            if (selectedFilter) {
+            try {
                 const newVideos = await getPopularVideosAction(selectedFilter.days, 12, selectedFilter.period);
-                setVideos(newVideos);
+                setState({ status: 'success', videos: newVideos });
                 setStreamKey(prev => prev + 1); // Trigger re-streaming
+            } catch {
+                setState({ status: 'error' });
             }
         });
     };
@@ -125,14 +125,20 @@ export default function PopularClient({ initialVideos }: { initialVideos: Video[
                     <Button
                         key={filter.value}
                         variant={activeFilter === filter.value ? 'default' : 'outline'}
-                        onClick={() => handleFilterChange(filter.value)}
+                        onClick={() => loadFilter(filter.value)}
                         disabled={isPending}
                     >
                         {filter.label}
                     </Button>
                 ))}
             </div>
-            <StreamingPopularGrid key={streamKey} videos={videos} isLoading={isPending} />
+            {isPending ? (
+                <StreamingPopularGrid videos={[]} isLoading />
+            ) : state.status === 'error' ? (
+                <SectionError message={t.errors.popularFailed} onRetry={() => loadFilter(activeFilter, false)} />
+            ) : (
+                <StreamingPopularGrid key={streamKey} videos={state.videos} isLoading={false} />
+            )}
         </>
     )
 }

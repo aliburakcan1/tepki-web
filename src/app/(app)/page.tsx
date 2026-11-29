@@ -1,12 +1,12 @@
 import { Pagination } from "@/components/pagination";
-import { VideoGrid } from "@/components/video-grid";
+import { EmptyVideoState, VideoGrid } from "@/components/video-grid";
 import { VideoCard } from "@/components/video-card";
 import { VideoSkeleton } from "@/components/twitter-video-embed";
 import { getLastAddedVideos, getTrendingVideos, searchVideos } from "@/lib/api-server";
 import { Suspense, cache } from "react";
 import { HomeContent } from "./_components/home-content";
 import { SearchFallbackNotice } from "./_components/search-fallback-notice";
-import type { Video } from "@/lib/types";
+import { TrendingSection, type TrendingLoadState } from "./_components/trending-section";
 import type { Metadata } from "next";
 import { parseSearchSort, type SearchSort } from "@/lib/search-sort";
 
@@ -75,12 +75,7 @@ async function StreamingPagination({ query, page, sort }: { query: string; page:
     const { videos, hasMore } = await getCachedVideos(query, page, sort);
 
     if (videos.length === 0 && page === 1) {
-        return (
-            <div className="text-center py-16 animate-in fade-in duration-500">
-                <p className="text-xl text-muted-foreground">No videos found</p>
-                <p className="text-sm text-muted-foreground mt-2">Try a different search term</p>
-            </div>
-        );
+        return <EmptyVideoState suggestSearch />;
     }
 
     if (hasMore || page > 1) {
@@ -105,7 +100,7 @@ async function StreamingVideoGrid({ query, page, sort }: { query: string; page: 
     const { videos } = await getCachedVideos(query, page, sort);
 
     if (videos.length === 0) {
-        return null;
+        return query ? null : <EmptyVideoState />;
     }
 
     return (
@@ -119,6 +114,16 @@ async function StreamingVideoGrid({ query, page, sort }: { query: string; page: 
     );
 }
 
+async function TrendingSlot() {
+    let state: TrendingLoadState;
+    try {
+        state = { status: 'success', videos: (await getTrendingVideos(12)).videos };
+    } catch {
+        state = { status: 'error' };
+    }
+    return <TrendingSection initialState={state} />;
+}
+
 export default async function HomePage({ searchParams }: {
     searchParams?: Promise<{
         query?: string;
@@ -130,10 +135,10 @@ export default async function HomePage({ searchParams }: {
     const query = params?.query || '';
     const page = Number(params?.page) || 1;
     const sort = parseSearchSort(params?.sort);
-    const trending = query ? [] : (await getTrendingVideos(12)).videos;
+    const trending = query ? null : <Suspense fallback={null}><TrendingSlot /></Suspense>;
 
     return (
-        <HomeContent query={query} page={page} trending={trending}>
+        <HomeContent query={query} trending={trending}>
             <Suspense fallback={null}>
                 <StreamingSearchFallbackNotice query={query} page={page} sort={sort} />
             </Suspense>

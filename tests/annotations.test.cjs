@@ -759,6 +759,104 @@ test("trending API transforms curated and fallback responses", async () => {
   }
 });
 
+test("section loaders distinguish backend failures from empty results and log safely", async () => {
+  const previousFetch = global.fetch;
+  const previousError = console.error;
+  const previousApiBase = process.env.API_BASE_URL;
+  const errors = [];
+  process.env.API_BASE_URL = "https://service.example";
+  console.error = message => errors.push(message);
+  try {
+    const api = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+      "./backend-headers": load(path.join("src", "lib", "backend-headers.ts")),
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers(),
+      },
+      react: { cache: fn => fn },
+    });
+    const loaders = [
+      ["/api/get_popular_videos", () => api.getPopularVideos()],
+      ["/api/trending", () => api.getTrendingVideos()],
+      ["/api/suggestions", () => api.getTags()],
+      ["/api/get_video_details", () => api.getVideoDetails("123")],
+    ];
+    for (const [endpoint, invoke] of loaders) {
+      for (const failure of [500, 429, "timeout"]) {
+        global.fetch = async (url, options) => {
+          assert.equal(new URL(url).pathname, endpoint);
+          assert.ok(options.signal, "section requests must have a timeout");
+          if (failure === "timeout") throw new DOMException("timed out", "TimeoutError");
+          return Response.json({ detail: "unavailable" }, { status: failure });
+        };
+        const before = errors.length;
+        await assert.rejects(invoke());
+        assert.equal(errors.length, before + 1);
+        const entry = JSON.parse(errors.at(-1));
+        assert.equal(entry.endpoint, endpoint);
+        assert.equal(entry.status, failure === "timeout" ? null : failure);
+        assert.equal(typeof entry.duration_ms, "number");
+        assert.match(entry.correlation_id, /^[0-9a-f-]{36}$/i);
+        assert.ok(!errors.at(-1).includes("private search text"));
+      }
+    }
+
+    global.fetch = async () => Response.json({ detail: "unavailable" }, { status: 500 });
+    await assert.rejects(api.searchVideos("private search text"));
+    assert.ok(!errors.at(-1).includes("private search text"));
+
+    global.fetch = async url => {
+      switch (new URL(url).pathname) {
+        case "/api/get_popular_videos": return Response.json({ videos: [] });
+        case "/api/trending": return Response.json({ videos: [], source: "popular", ends_at: null });
+        case "/api/suggestions": return Response.json({ people: [], tags: [], program: [], music: [], animal: [], sport: [] });
+        case "/api/get_video_details": return Response.json({ tweet_id: "123", title: "Test", url: "https://x.com" });
+        default: throw new Error("Unexpected endpoint");
+      }
+    };
+    assert.deepEqual(await api.getPopularVideos(), []);
+    assert.deepEqual((await api.getTrendingVideos()).videos, []);
+    assert.deepEqual(await api.getTags(), []);
+    const details = await api.getVideoDetails("123");
+    assert.equal(details.description, undefined);
+    assert.equal(details.duration, undefined);
+    assert.equal(details.author, undefined);
+  } finally {
+    global.fetch = previousFetch;
+    console.error = previousError;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL;
+    else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
+test("the trending section renders a localized error and retry separately from empty results", () => {
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const language = {
+    home: { trendingTitle: "Yükselenler", noTrending: "Henüz yükselen video yok." },
+    errors: { trendingFailed: "Yükselen videolar yüklenemedi.", retry: "Tekrar dene" },
+  };
+  const useLanguage = () => ({ t: language });
+  const { SectionError } = load(path.join("src", "components", "section-error.tsx"), {
+    "@/context/language-provider": { useLanguage },
+    "@/components/ui/button": { Button: ({ children }) => React.createElement("button", null, children) },
+  });
+  const { TrendingSection } = load(path.join("src", "app", "(app)", "_components", "trending-section.tsx"), {
+    "@/app/actions": { getTrendingVideosAction: async () => ({ videos: [] }) },
+    "@/components/section-error": { SectionError },
+    "@/components/video-grid": { VideoGrid: () => null },
+    "@/context/language-provider": { useLanguage },
+  });
+  const failure = renderToStaticMarkup(React.createElement(TrendingSection, { initialState: { status: "error" } }));
+  assert.match(failure, /role="alert"/);
+  assert.match(failure, /Yükselen videolar yüklenemedi/);
+  assert.match(failure, /Tekrar dene/);
+  const empty = renderToStaticMarkup(React.createElement(TrendingSection, { initialState: { status: "success", videos: [] } }));
+  assert.match(empty, /Henüz yükselen video yok/);
+  assert.doesNotMatch(empty, /role="alert"/);
+});
+
 test("random videos stay uncached without conflicting revalidation", async () => {
   const previousFetch = global.fetch;
   const calls = [];

@@ -1,5 +1,10 @@
 const http = require("node:http");
 
+const failures = new Map();
+const injectableEndpoints = new Set([
+  "/api/get_popular_videos", "/api/suggestions", "/api/get_video_details",
+]);
+
 const videos = Array.from({ length: 25 }, (_, index) => ({
   tweet_id: (1900000000000000000n + BigInt(25 - index)).toString(),
   title: `Fixture video ${25 - index}`,
@@ -27,6 +32,33 @@ http.createServer(async (request, response) => {
     response.end(JSON.stringify(data));
   };
   if (request.url === "/health") return send(200, { status: "healthy", fixture: true });
+  if (request.method === "POST" && url.pathname === "/__fixture__/fail-next") {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    let fault;
+    try {
+      fault = JSON.parse(body);
+    } catch {
+      return send(400, { detail: "Invalid fixture request JSON" });
+    }
+    if (typeof fault.session !== "string" || !injectableEndpoints.has(fault.endpoint)
+      || (fault.status !== "timeout" && (!Number.isInteger(fault.status) || fault.status < 200 || fault.status > 599))) {
+      return send(400, { detail: "Invalid fixture failure" });
+    }
+    failures.set(`${fault.session}:${fault.endpoint}`, { status: fault.status, body: fault.body });
+    return send(200, { status: "configured" });
+  }
+  const failureKey = `${request.headers["x-session-id"]}:${url.pathname}`;
+  const failure = failures.get(failureKey);
+  if (failure) {
+    failures.delete(failureKey);
+    if (failure.status === "timeout") {
+      await new Promise(resolve => setTimeout(resolve, 11_000));
+      if (!response.destroyed) send(500, { detail: "Delayed fixture response" });
+      return;
+    }
+    return send(failure.status, failure.body ?? { detail: "Controlled fixture failure" });
+  }
   if (request.method === "GET" && url.pathname === "/fixture-video.mp4") {
     response.writeHead(200, { "Content-Type": "video/mp4" });
     return response.end("synthetic video data");

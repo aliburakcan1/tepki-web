@@ -25,6 +25,7 @@ import { CATEGORY_EMOJIS } from "@/lib/constants";
 import { startTransition, useEffect, useState } from "react";
 import { getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
+import { SectionError } from "@/components/section-error";
 
 
 export function VideoCard({ video, position }: { video: Video, position?: number }) {
@@ -34,11 +35,13 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     const { handleShare, handleDownload } = useVideoActions(video, { source: 'video_card', position });
     const [fullVideoDetails, setFullVideoDetails] = useState<Video | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+    const [detailsError, setDetailsError] = useState(false);
 
     useEffect(() => {
         startTransition(() => {
             setFullVideoDetails(null);
             setIsLoadingDetails(false);
+            setDetailsError(false);
         });
     }, [video.tweet_id]);
 
@@ -47,14 +50,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
             source: 'video_card',
             position
         });
-        if (!fullVideoDetails && !isLoadingDetails) {
-            setIsLoadingDetails(true);
-            const details = await getVideoDetailsAction(video.tweet_id);
-            if (details) {
-                setFullVideoDetails(details);
-            }
-            setIsLoadingDetails(false);
-        }
+        await loadDetails();
     }
 
     const displayVideo = fullVideoDetails || video;
@@ -73,6 +69,21 @@ export function VideoCard({ video, position }: { video: Video, position?: number
             source: 'video_card',
             position
         });
+    };
+
+    const loadDetails = async () => {
+        if (!fullVideoDetails && !isLoadingDetails) {
+            setIsLoadingDetails(true);
+            setDetailsError(false);
+            try {
+                const details = await getVideoDetailsAction(video.tweet_id);
+                setFullVideoDetails(details);
+            } catch {
+                setDetailsError(true);
+            } finally {
+                setIsLoadingDetails(false);
+            }
+        }
     };
 
     return (
@@ -110,6 +121,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                                     <div>
                                         {isLoadingDetails ? (
                                             <div className="mt-4 text-sm text-muted-foreground">{t.videoCard.loadingDetails}</div>
+                                        ) : detailsError ? (
+                                            <SectionError message={t.errors.detailsFailed} onRetry={() => void loadDetails()} />
                                         ) : (
                                             <div className="mt-4 text-sm space-y-2">
                                                 {displayVideo.people && Array.isArray(displayVideo.people) && displayVideo.people.filter(p => p !== '-').length > 0 && (
