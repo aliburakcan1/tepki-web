@@ -123,6 +123,7 @@ export const translations = {
     footer: {
       allRightsReserved: 'Tüm hakları saklıdır.',
       videoCount: 'etiketli kayıt',
+      privacy: 'Gizlilik ve çerezler',
     },
     // Auth - Login
     login: {
@@ -283,6 +284,7 @@ export const translations = {
     footer: {
       allRightsReserved: 'All rights reserved.',
       videoCount: 'annotations',
+      privacy: 'Privacy and cookies',
     },
     // Auth - Login
     login: {

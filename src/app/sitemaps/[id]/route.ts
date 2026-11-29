@@ -2,7 +2,7 @@ import { fetchSitemapVideoUrls, SITE_URL, escapeXml } from "@/lib/sitemap-data";
 
 export const dynamic = "force-dynamic";
 
-const publicPages = ["/", "/popular", "/last-added"];
+const publicPages = ["/", "/popular", "/last-added", "/privacy"];
 
 export async function GET(
   _request: Request,

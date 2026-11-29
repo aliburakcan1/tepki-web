@@ -1,6 +1,7 @@
 'use client';
 
 import { useLanguage } from "@/context/language-provider";
+import Link from "next/link";
 
 export function Footer({ videoCount }: { videoCount?: number }) {
     const { t, language } = useLanguage();
@@ -16,6 +17,9 @@ export function Footer({ videoCount }: { videoCount?: number }) {
                         {new Intl.NumberFormat(language === 'tr' ? 'tr-TR' : 'en-US').format(videoCount)} {t.footer.videoCount}
                     </p>
                 )}
+                <Link href="/privacy" className="text-sm text-foreground underline underline-offset-4 hover:decoration-2">
+                    {t.footer.privacy}
+                </Link>
             </div>
         </footer>
     )
