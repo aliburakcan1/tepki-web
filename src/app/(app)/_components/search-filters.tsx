@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { SectionError } from '@/components/section-error';
 import { useLanguage } from '@/context/language-provider';
 import { useNavigation } from '@/context/navigation-provider';
-import { FILTER_FIELDS, searchFiltersEnabled, writeSearchFilters, type FilterField, type FilterVocabulary, type SearchFilters } from '@/lib/search-filters';
+import { FILTER_FIELDS, writeSearchFilters, type FilterField, type FilterVocabulary, type SearchFilters } from '@/lib/search-filters';
 
 export function ClearSearchFiltersButton() {
   const router = useRouter();
@@ -116,7 +116,6 @@ export function SearchFilterControls({ filters }: { filters: SearchFilters | nul
   const { t } = useLanguage();
   const { startTransition } = useNavigation();
   const titleId = useId();
-  if (!searchFiltersEnabled()) return null;
   const update = (next: SearchFilters) => startTransition(() => {
     router.push(`/?${writeSearchFilters(new URLSearchParams(params.toString()), next)}`);
   });
