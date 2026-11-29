@@ -166,15 +166,9 @@ Malformed URL filters show an explicit localized alert, never an unfiltered
 fallback. Loading, vocabulary errors with retry, empty filtered results, service
 errors with fresh server retry, and exact/candidate result totals are distinct.
 
-Deploy and explicitly enable companion service #24 before this UI. Its filter
-flag defaults off and Qdrant payload/index backfill is a separately approved
-operator action, not a side effect of deploying this frontend. Missing Qdrant
+Filters need the companion service (#24) endpoints. Qdrant payload/index
+backfill happens through the service's normal reconciliation. Missing Qdrant
 filter coverage uses the service's explicit MongoDB fallback.
-
-The UI is gated by the build-time `NEXT_PUBLIC_SEARCH_FILTERS_ENABLED=true`
-flag (default off). Set it only after service `SEARCH_FILTERS_ENABLED` is on,
-then rebuild. While off, filter controls and card chips are hidden, filter URL
-parameters are ignored, and metadata links use the previous `/?query=` search.
 
 Validation adds URL/API-shape unit tests and controlled
 `e2e/search-filters.spec.ts` browser coverage for URL state, aliases, keyboard
@@ -185,7 +179,8 @@ are required.
 
 ## Public video cards
 
-Public previews use X's video-only widget, not the full tweet. Cards retain the
+Public previews use X's embed with a text-less `twitter-tweet` blockquote, which
+makes X render only the media (not the full tweet card). Cards retain the
 title, annotation links and actions; a valid `author_username` from the catalog
 adds a compact `@username` profile link below the title. Missing/invalid usernames
 are not inferred from the tweet URL. Admin annotation previews still show the

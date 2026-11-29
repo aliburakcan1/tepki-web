@@ -26,7 +26,6 @@ jobs:
       E2E_CONTROLLED_CATALOG: "1"
       E2E_CONTROLLED_ANNOTATIONS: "1"
       E2E_OFFLINE: "1"
-      NEXT_PUBLIC_SEARCH_FILTERS_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
         with:
