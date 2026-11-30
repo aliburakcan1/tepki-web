@@ -3,7 +3,7 @@
 import { 
   getDownloadLink, 
   getPopularVideos, 
-  getTrendingVideos,
+  getHomeVideos,
   getVideoDetails,
   getRandomVideo,
   getTags,
@@ -21,8 +21,8 @@ export async function getPopularVideosAction(days: number, limit: number = 12, p
   return await getPopularVideos(days, limit, period);
 }
 
-export async function getTrendingVideosAction() {
-  return await getTrendingVideos(12);
+export async function getHomeVideosAction(page: number) {
+  return await getHomeVideos(page);
 }
 
 export async function getVideoDetailsAction(tweetId: string) {

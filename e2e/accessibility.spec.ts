@@ -19,7 +19,7 @@ async function setThemeAndWaitForAnimations(page: Page, dark: boolean) {
 }
 
 for (const [name, path, embedCount] of [
-  ['home', '/', 15],
+  ['home', '/', 12],
   ['search results', '/?query=fixture', 12],
   ['popular', '/popular', 12],
   ['last added', '/last-added', 12],

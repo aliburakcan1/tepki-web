@@ -894,6 +894,220 @@ test("trending API transforms curated and fallback responses", async () => {
   }
 });
 
+test("home videos prioritize trending, deduplicate, and fill from later recent pages", async () => {
+  const previousFetch = global.fetch;
+  const previousApiBase = process.env.API_BASE_URL;
+  process.env.API_BASE_URL = "https://service.example";
+  const video = id => ({ tweet_id: String(id), title: `Video ${id}`, url: "https://x.com" });
+  let trending = [30, 2, 2, 1];
+  let pages = {
+    1: { videos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3], has_more: true },
+    2: { videos: [10, 11, 12], has_more: false },
+  };
+  let requestedPages = [];
+  global.fetch = async (url, options) => {
+    const endpoint = new URL(url).pathname;
+    if (endpoint === "/api/trending") {
+      return Response.json({ videos: trending.map(video), source: "curated", ends_at: null });
+    }
+    assert.equal(endpoint, "/api/new_videos");
+    const body = JSON.parse(options.body);
+    assert.equal(body.limit, 12);
+    requestedPages.push(body.page);
+    const response = pages[body.page];
+    assert.ok(response);
+    return Response.json({ ...response, videos: response.videos.map(video) });
+  };
+  try {
+    const { getHomeVideos } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+      "./backend-headers": { backendHeaders: () => ({}) },
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers(),
+      },
+    });
+    const ids = result => result.videos.map(item => item.tweet_id);
+    const mixed = await getHomeVideos();
+    assert.deepEqual(ids(mixed), ["30", "2", "1", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
+    assert.deepEqual(requestedPages, [1, 2]);
+    assert.equal(mixed.trendingFailed, false);
+    assert.equal(mixed.latestFailed, false);
+
+    trending = [];
+    pages = { 1: { videos: Array.from({ length: 12 }, (_, i) => i + 1), has_more: false } };
+    requestedPages = [];
+    const recentOnly = await getHomeVideos();
+    assert.deepEqual(ids(recentOnly), Array.from({ length: 12 }, (_, i) => String(i + 1)));
+    assert.deepEqual(requestedPages, [1]);
+    assert.equal(recentOnly.trendingFailed, false);
+    assert.equal(recentOnly.latestFailed, false);
+
+    pages = { 1: { videos: [1, 1, 2], has_more: false } };
+    const shortCatalog = await getHomeVideos();
+    assert.deepEqual(ids(shortCatalog), ["1", "2"]);
+    assert.equal(shortCatalog.latestFailed, false);
+
+    trending = Array.from({ length: 14 }, (_, i) => i + 20);
+    requestedPages = [];
+    const fullTrending = await getHomeVideos();
+    assert.deepEqual(ids(fullTrending), Array.from({ length: 12 }, (_, i) => String(i + 20)));
+    assert.deepEqual(requestedPages, [1]);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
+test("home videos retain available results and expose upstream failures", async () => {
+  const previousFetch = global.fetch;
+  const previousApiBase = process.env.API_BASE_URL;
+  process.env.API_BASE_URL = "https://service.example";
+  const video = id => ({ tweet_id: String(id), title: `Video ${id}`, url: "https://x.com" });
+  let trendingFails = true;
+  let latestFails = false;
+  let laterPageFails = false;
+  let inconsistentPage = false;
+  global.fetch = async (url, options) => {
+    const endpoint = new URL(url).pathname;
+    if (endpoint === "/api/trending") {
+      return trendingFails
+        ? Response.json({ detail: "Offline" }, { status: 503 })
+        : Response.json({ videos: [video(30)], source: "curated", ends_at: null });
+    }
+    assert.equal(endpoint, "/api/new_videos");
+    if (latestFails) return Response.json({ detail: "Offline" }, { status: 503 });
+    if (laterPageFails) {
+      return JSON.parse(options.body).page === 1
+        ? Response.json({ videos: [video(1)], has_more: true })
+        : Response.json({ detail: "Offline" }, { status: 503 });
+    }
+    return Response.json(inconsistentPage
+      ? { videos: [], has_more: true }
+      : { videos: Array.from({ length: 12 }, (_, i) => video(i + 1)), has_more: false });
+  };
+  try {
+    const { getHomeVideos } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+      "./backend-headers": { backendHeaders: () => ({}) },
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers(),
+      },
+    });
+    const recentOnly = await getHomeVideos();
+    assert.equal(recentOnly.videos.length, 12);
+    assert.equal(recentOnly.trendingFailed, true);
+    assert.equal(recentOnly.latestFailed, false);
+
+    trendingFails = false;
+    latestFails = true;
+    const trendingOnly = await getHomeVideos();
+    assert.deepEqual(trendingOnly.videos.map(item => item.tweet_id), ["30"]);
+    assert.equal(trendingOnly.trendingFailed, false);
+    assert.equal(trendingOnly.latestFailed, true);
+
+    latestFails = false;
+    laterPageFails = true;
+    const partialRecent = await getHomeVideos();
+    assert.deepEqual(partialRecent.videos.map(item => item.tweet_id), ["30", "1"]);
+    assert.equal(partialRecent.latestFailed, true);
+
+    laterPageFails = false;
+    inconsistentPage = true;
+    const invalidPagination = await getHomeVideos();
+    assert.deepEqual(invalidPagination.videos.map(item => item.tweet_id), ["30"]);
+    assert.equal(invalidPagination.latestFailed, true);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
+test("home pagination stops with an error when the shared request deadline expires", async () => {
+  const previousFetch = global.fetch;
+  const previousTimeout = AbortSignal.timeout;
+  const previousApiBase = process.env.API_BASE_URL;
+  process.env.API_BASE_URL = "https://service.example";
+  const controller = new AbortController();
+  AbortSignal.timeout = () => controller.signal;
+  let requestedPages = 0;
+  const video = id => ({ tweet_id: String(id), title: `Video ${id}`, url: "https://x.com" });
+  global.fetch = async url => {
+    if (new URL(url).pathname === "/api/trending") {
+      return Response.json({ videos: [video(30)], source: "curated", ends_at: null });
+    }
+    requestedPages += 1;
+    if (requestedPages === 2) controller.abort();
+    return Response.json({ videos: [video(1)], has_more: true });
+  };
+  try {
+    const { getHomeVideos } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+      "./backend-headers": { backendHeaders: () => ({}) },
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers(),
+      },
+    });
+    const result = await getHomeVideos();
+    assert.deepEqual(result.videos.map(item => item.tweet_id), ["30", "1"]);
+    assert.equal(result.latestFailed, true);
+    assert.equal(requestedPages, 2);
+  } finally {
+    global.fetch = previousFetch;
+    AbortSignal.timeout = previousTimeout;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
+test("recent pagination remains available after a slow trending request fails", async () => {
+  const previousFetch = global.fetch;
+  const previousTimeout = AbortSignal.timeout;
+  const previousApiBase = process.env.API_BASE_URL;
+  process.env.API_BASE_URL = "https://service.example";
+  const trendingTimeout = new AbortController();
+  const firstPageTimeout = new AbortController();
+  const paginationTimeout = new AbortController();
+  const signals = [trendingTimeout.signal, firstPageTimeout.signal, paginationTimeout.signal];
+  AbortSignal.timeout = () => signals.shift();
+  const requestedPages = [];
+  const video = id => ({ tweet_id: String(id), title: `Video ${id}`, url: "https://x.com" });
+  global.fetch = async (url, options) => {
+    if (new URL(url).pathname === "/api/trending") {
+      await new Promise(resolve => setImmediate(resolve));
+      trendingTimeout.abort();
+      firstPageTimeout.abort();
+      throw new Error("Trending timed out");
+    }
+    if (options.signal.aborted) throw new Error("Recent request timed out");
+    const page = JSON.parse(options.body).page;
+    requestedPages.push(page);
+    return Response.json(page === 1
+      ? { videos: Array.from({ length: 11 }, (_, i) => video(i + 1)), has_more: true }
+      : { videos: [video(12)], has_more: false });
+  };
+  try {
+    const { getHomeVideos } = load(path.join("src", "lib", "api-server.ts"), {
+      "./video-labels": load(path.join("src", "lib", "video-labels.ts")),
+      "./backend-headers": { backendHeaders: () => ({}) },
+      "next/headers": {
+        cookies: async () => ({ get: () => undefined }),
+        headers: async () => new Headers(),
+      },
+    });
+    const result = await getHomeVideos();
+    assert.deepEqual(result.videos.map(item => item.tweet_id), Array.from({ length: 12 }, (_, i) => String(i + 1)));
+    assert.deepEqual(requestedPages, [1, 2]);
+    assert.equal(result.trendingFailed, true);
+    assert.equal(result.latestFailed, false);
+  } finally {
+    global.fetch = previousFetch;
+    AbortSignal.timeout = previousTimeout;
+    if (previousApiBase === undefined) delete process.env.API_BASE_URL; else process.env.API_BASE_URL = previousApiBase;
+  }
+});
+
 test("section loaders distinguish backend failures from empty results and log safely", async () => {
   const previousFetch = global.fetch;
   const previousError = console.error;
@@ -965,12 +1179,11 @@ test("section loaders distinguish backend failures from empty results and log sa
   }
 });
 
-test("the trending section renders a localized error and retry separately from empty results", () => {
+test("the home section shows retryable errors with available videos and no empty trending notice", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
   const language = {
-    home: { trendingTitle: "Yükselenler", noTrending: "Henüz yükselen video yok." },
-    errors: { trendingFailed: "Yükselen videolar yüklenemedi.", retry: "Tekrar dene" },
+    errors: { requestFailed: "İçerik yüklenemedi.", trendingFailed: "Yükselen videolar yüklenemedi.", retry: "Tekrar dene" },
   };
   const useLanguage = () => ({ t: language });
   const { SectionError } = load(path.join("src", "components", "section-error.tsx"), {
@@ -978,17 +1191,26 @@ test("the trending section renders a localized error and retry separately from e
     "@/components/ui/button": { Button: ({ children }) => React.createElement("button", null, children) },
   });
   const { TrendingSection } = load(path.join("src", "app", "(app)", "_components", "trending-section.tsx"), {
-    "@/app/actions": { getTrendingVideosAction: async () => ({ videos: [] }) },
+    "@/app/actions": { getHomeVideosAction: async () => ({ videos: [], trendingFailed: false, latestFailed: false }) },
     "@/components/section-error": { SectionError },
-    "@/components/video-grid": { VideoGrid: () => null },
+    "@/components/video-grid": {
+      EmptyVideoState: () => React.createElement("p", null, "No videos"),
+      VideoGrid: ({ videos }) => React.createElement("div", { "data-count": videos.length }),
+    },
     "@/context/language-provider": { useLanguage },
   });
-  const failure = renderToStaticMarkup(React.createElement(TrendingSection, { initialState: { status: "error" } }));
+  const failure = renderToStaticMarkup(React.createElement(TrendingSection, {
+    page: 1, initialState: { videos: [{ id: "1" }], trendingFailed: true, latestFailed: false },
+  }));
   assert.match(failure, /role="alert"/);
   assert.match(failure, /Yükselen videolar yüklenemedi/);
   assert.match(failure, /Tekrar dene/);
-  const empty = renderToStaticMarkup(React.createElement(TrendingSection, { initialState: { status: "success", videos: [] } }));
-  assert.match(empty, /Henüz yükselen video yok/);
+  assert.match(failure, /data-count="1"/);
+  const empty = renderToStaticMarkup(React.createElement(TrendingSection, {
+    page: 1, initialState: { videos: [], trendingFailed: false, latestFailed: false },
+  }));
+  assert.match(empty, /No videos/);
+  assert.doesNotMatch(empty, /Henüz yükselen video yok/);
   assert.doesNotMatch(empty, /role="alert"/);
 });
 

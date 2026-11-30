@@ -32,7 +32,6 @@ export const translations = {
       searchingFor: 'aranıyor',
       loadingVideos: 'Videolar yükleniyor...',
       pleaseWait: 'İçeriği getirirken lütfen bekleyin',
-      noTrending: 'Henüz yükselen video yok.',
       noTags: 'Henüz gösterilecek etiket yok.',
     },
     // Search
@@ -214,7 +213,6 @@ export const translations = {
       searchingFor: 'Searching for',
       loadingVideos: 'Loading videos...',
       pleaseWait: 'Please wait while we fetch the content',
-      noTrending: 'There are no trending videos yet.',
       noTags: 'There are no tags to show yet.',
     },
     // Search

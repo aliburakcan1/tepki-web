@@ -18,9 +18,11 @@ clicked; draft autosaves remain private. Old pending contributions can also be
 published directly by their admin author.
 
 The editor's "Show in trending" checkbox is saved immediately, independently of
-draft publication. Only published, active videos appear on the home page, ordered
-by when they were marked. Unchecking removes a video; an empty selection shows an
-empty trending section. Deploy the service before the web editor. Existing
+draft publication. The home page shows up to 12 distinct videos under "Trending":
+marked, published active videos first, in mark order, followed by recently added
+videos. With no marked videos, recent videos fill the section without an empty
+trending notice. Unchecking removes a video from the marked selection. Deploy the
+service before the web editor. Existing
 time-limited curated lists are not imported into the new selection.
 
 The editor is laptop-first (tuned for 1366×768): a compact sticky toolbar holds
