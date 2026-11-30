@@ -9,6 +9,7 @@ import { AnnotationError } from "./annotation-shell";
 import { AnnotationSuggestions } from "./annotation-suggestions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useLanguage } from "@/context/language-provider";
 import {
   annotationApi, AnnotationRequestError, emptyAnnotation,
@@ -41,6 +42,8 @@ export function AnnotationEditor({ tweetId }: { tweetId: string }) {
   const [nextValue, setNextValue] = useState("");
   const [nextBusy, setNextBusy] = useState(false);
   const [nextError, setNextError] = useState("");
+  const [trendingBusy, setTrendingBusy] = useState(false);
+  const [trendingError, setTrendingError] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const nextInput = useRef<HTMLInputElement>(null);
   const autoFocused = useRef(false);
@@ -50,7 +53,7 @@ export function AnnotationEditor({ tweetId }: { tweetId: string }) {
 
   useEffect(() => {
     let active = true;
-    setData(null); setError(""); setConflict(false); setNewRevision(false); setTitleError(""); setNotice("");
+    setData(null); setError(""); setTrendingError(""); setConflict(false); setNewRevision(false); setTitleError(""); setNotice("");
     annotationApi.editor(tweetId).then(result => {
       if (!active) return;
       const draft = result.contribution;
@@ -127,6 +130,18 @@ export function AnnotationEditor({ tweetId }: { tweetId: string }) {
     fieldsRef.current = next;
     setFields(next);
     if (next.title.trim()) setTitleError("");
+  }
+  async function changeTrending(trending: boolean) {
+    setTrendingBusy(true);
+    setTrendingError("");
+    try {
+      const result = await annotationApi.setTrending(tweetId, trending);
+      setData(current => current?.tweet_id === tweetId ? { ...current, is_trending: result.trending } : current);
+    } catch (err) {
+      setTrendingError(err instanceof Error ? err.message : a.failed);
+    } finally {
+      setTrendingBusy(false);
+    }
   }
   function focusField(name: string) {
     const container = root.current;
@@ -289,6 +304,15 @@ export function AnnotationEditor({ tweetId }: { tweetId: string }) {
               </div>
             )}
             <AnnotationFieldsForm fields={fields} onChange={change} disabled={locked} titleError={titleError} />
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Checkbox checked={data.is_trending} disabled={trendingBusy}
+                  onCheckedChange={value => void changeTrending(value === true)} />
+                {a.trending}
+              </label>
+              <p className="text-xs text-muted-foreground">{a.trendingHint}</p>
+              {trendingError && <AnnotationError message={trendingError} />}
+            </div>
             {error && <AnnotationError message={conflict ? `${a.conflict}\n${error}` : error} />}
             {conflict && <Button variant="outline" disabled={saving || busy} onClick={reload}>{a.reload}</Button>}
           </section>

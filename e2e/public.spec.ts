@@ -123,6 +123,21 @@ test.describe('public pages', () => {
     }
   });
 
+  test('the scrolling tag cloud duplicate remains clickable', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    await page.goto('/');
+    const track = page.locator('#tag-cloud-track');
+    const duplicate = track.locator('.tag-cloud-duplicates button').first();
+    await expect(duplicate).toBeAttached();
+    await track.evaluate(element => {
+      const copy = element.querySelector<HTMLElement>('.tag-cloud-duplicates')!;
+      element.style.animation = 'none';
+      element.style.transform = `translateX(-${copy.offsetLeft}px)`;
+    });
+    await duplicate.click();
+    await expect(page).toHaveURL(/query=fixture/);
+  });
+
   test('footer displays the localized public video count', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/');
