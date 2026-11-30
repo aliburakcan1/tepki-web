@@ -114,13 +114,16 @@ export function TagCloud() {
                 ))}
                 <div className="tag-cloud-duplicates flex gap-4" aria-hidden="true">
                     {tags.map((tag, index) => (
-                        <span
+                        <button
                             key={`${tag.category}-${tag.name}-duplicate-${index}`}
-                            className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70"
+                            onClick={(e) => handleTagClick(e, tag.name, tag.category)}
+                            tabIndex={-1}
+                            disabled={isPending}
+                            className="flex-shrink-0 font-headline font-bold whitespace-nowrap text-foreground/70 hover:text-primary transition-colors duration-300 cursor-pointer bg-transparent border-none p-0"
                             style={{ fontSize: getFontSize(tag.count, maxCount) }}
                         >
                             {CATEGORY_EMOJIS[tag.category] || CATEGORY_EMOJIS.default} #{tag.name}
-                        </span>
+                        </button>
                     ))}
                 </div>
             </div>

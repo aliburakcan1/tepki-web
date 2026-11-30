@@ -463,6 +463,12 @@ test("annotation proxy only forwards allowlisted authenticated requests", async 
     assert.equal(suggested.status, 200);
     assert.equal(calls[3].url, "http://annotation-backend.invalid/api/annotations/suggestions");
     assert.deepEqual(JSON.parse(calls[3].options.body), { tweet_id: "123", text: "kedi" });
+    const marked = await PUT(new NextRequest("http://localhost/api/annotations/trending/123", {
+      method: "PUT", headers, body: JSON.stringify({ trending: true }),
+    }), context("trending/123"));
+    assert.equal(marked.status, 200);
+    assert.equal(calls[4].url, "http://annotation-backend.invalid/api/annotations/trending/123");
+    assert.deepEqual(JSON.parse(calls[4].options.body), { trending: true });
     global.fetch = async url => url.endsWith("/me")
       ? Response.json({ schema_version: 2 })
       : Response.json({ detail: "Revision conflict" }, { status: 409 });
@@ -511,6 +517,14 @@ test("annotation client validates responses, preserves IDs and surfaces conflict
     assert.equal(calls[0].options.headers.Authorization, "Bearer firebase-id-token");
     assert.equal(calls[0].options.headers["X-Annotation-Schema-Version"], "2");
     assert.deepEqual(JSON.parse(calls[0].options.body), { input: "18446744073709551615" });
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return Response.json({ tweet_id: "123", trending: true });
+    };
+    assert.equal((await annotationApi.setTrending("123", true)).trending, true);
+    assert.deepEqual(JSON.parse(calls[1].options.body), { trending: true });
+    global.fetch = async () => Response.json({ tweet_id: "123", trending: "true" });
+    await assert.rejects(annotationApi.setTrending("123", true), /invalid response/);
     global.fetch = async () => Response.json({ tweet_id: 123 });
     await assert.rejects(annotationApi.resolve("123"), /invalid response/);
     global.fetch = async () => Response.json({ detail: "Revision conflict" }, { status: 409 });
@@ -583,6 +597,8 @@ test("admin editor publishes immediately and can start a new revision", async ()
   let effects = [];
   let buttons = [];
   let form;
+  let checkbox;
+  let failTrending = false;
   const calls = [];
   const hook = initial => {
     const slot = index++;
@@ -604,13 +620,18 @@ test("admin editor publishes immediately and can start a new revision", async ()
     "./annotation-suggestions": { AnnotationSuggestions: () => null },
     "next/navigation": { useRouter: () => ({ push: () => {} }) },
     "@/components/ui/input": { Input: () => null },
+    "@/components/ui/checkbox": { Checkbox: props => { checkbox = props; return null; } },
     "@/components/ui/button": { Button: props => { buttons.push(props); return React.createElement("button", null, props.children); } },
     "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
     "@/lib/annotations": {
       emptyAnnotation: empty,
       AnnotationRequestError: class extends Error {},
       annotationApi: {
-        editor: async () => ({ tweet_id: "123", published: null, contribution: null }),
+        editor: async () => ({ tweet_id: "123", published: null, contribution: null, is_trending: false }),
+        setTrending: async (id, trending) => {
+          if (failTrending) throw new Error("Trending failed");
+          return { tweet_id: id, trending };
+        },
         save: async (id, fields, revision) => {
           calls.push({ action: "save", id, fields, revision });
           current = { id: "contribution", fields, status: "draft", revision: (revision ?? 0) + 1 };
@@ -632,6 +653,16 @@ test("admin editor publishes immediately and can start a new revision", async ()
   effects[0]();
   await new Promise(resolve => setImmediate(resolve));
   render();
+  assert.equal(checkbox.checked, false);
+  checkbox.onCheckedChange(true);
+  await new Promise(resolve => setImmediate(resolve));
+  render();
+  assert.equal(checkbox.checked, true);
+  failTrending = true;
+  checkbox.onCheckedChange(false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(render(), /Trending failed/);
+  assert.equal(checkbox.checked, true);
   await buttons.find(button => button.children === copy.submit).onClick();
   render();
   assert.equal(form.titleError, copy.required);
@@ -682,6 +713,7 @@ test("editor prefills current published fields but restores unpublished drafts f
       "./annotation-suggestions": { AnnotationSuggestions: () => null },
       "next/navigation": { useRouter: () => ({ push: () => {} }) },
       "@/components/ui/input": { Input: () => null },
+      "@/components/ui/checkbox": { Checkbox: () => null },
       "@/components/ui/button": { Button: ({ children }) => React.createElement("button", null, children) },
       "@/context/language-provider": { useLanguage: () => ({ t: { annotation: copy } }) },
       "@/lib/annotations": { emptyAnnotation: base, annotationApi: { editor: async () => ({ published: base, contribution }) } },

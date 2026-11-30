@@ -24,6 +24,19 @@ test.describe('shareable search filters', () => {
     await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL! }]);
   });
 
+  test('a direct annotation program link loads its filtered results', async ({ page, request }) => {
+    await page.goto('/?program=The+Sopranos');
+    await expect(page.getByText('Bu filtrelerle eşleşen video bulunamadı.')).toBeVisible();
+    await captured(request, session, {
+      query: '', page: 1, limit: 12, sort: 'relevance', filters: { program: ['The Sopranos'] },
+    });
+    await page.goto('/?program=First+show');
+    await expect(page.locator(cards)).toHaveCount(12);
+    await captured(request, session, {
+      query: '', page: 1, limit: 12, sort: 'relevance', filters: { program: ['First show'] },
+    });
+  });
+
   test('direct multi-value URL survives pagination, reload and history', async ({ page, request }) => {
     await page.goto('/?query=fixture&sort=newest&page=2&people=Ada&people=Grace');
     await expect(page.locator(cards)).toHaveCount(12);

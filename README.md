@@ -17,6 +17,12 @@ Editing an existing annotation changes the public record only when Publish is
 clicked; draft autosaves remain private. Old pending contributions can also be
 published directly by their admin author.
 
+The editor's "Show in trending" checkbox is saved immediately, independently of
+draft publication. Only published, active videos appear on the home page, ordered
+by when they were marked. Unchecking removes a video; an empty selection shows an
+empty trending section. Deploy the service before the web editor. Existing
+time-limited curated lists are not imported into the new selection.
+
 The editor is laptop-first (tuned for 1366×768): a compact sticky toolbar holds
 back, status, save state, a "next tweet" input and Save/Publish, while a
 two-column layout keeps the sticky preview on the left and fields on the right.

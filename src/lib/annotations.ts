@@ -38,6 +38,7 @@ export const editorSchema = z.object({
   tweet_id: z.string(),
   published: annotationFieldsSchema.nullable(),
   contribution: contributionSchema.nullable(),
+  is_trending: z.boolean(),
 });
 export type AnnotationEditorData = z.infer<typeof editorSchema>;
 const listSchema = z.object({ items: z.array(contributionSchema), has_more: z.boolean() });
@@ -67,16 +68,6 @@ export const suggestionsSchema = z.object({
   sources: z.number().int().nonnegative(),
 });
 export type AnnotationSuggestions = z.infer<typeof suggestionsSchema>;
-
-export const trendingListSchema = z.object({
-  id: z.string().optional(),
-  tweet_ids: z.array(z.string()),
-  starts_at: z.string().nullable(),
-  ends_at: z.string().nullable(),
-  editor_uid: z.string().optional(),
-  active: z.boolean(),
-});
-export type TrendingList = z.infer<typeof trendingListSchema>;
 
 export const peopleAliasSchema = z.object({
   id: z.string(),
@@ -152,11 +143,6 @@ export const annotationApi = {
     }),
   deleteAlias: (current: PeopleAlias) =>
     request(`aliases/${current.id}/delete`, z.object({ deleted: z.literal(true) }), "POST", { revision: current.revision }),
-  trending: () => request("trending", trendingListSchema),
-  publishTrending: (tweetIds: string[], startsAt: string, endsAt: string) =>
-    request("trending", trendingListSchema, "POST", {
-      tweet_ids: tweetIds,
-      starts_at: startsAt,
-      ends_at: endsAt,
-    }),
+  setTrending: (tweetId: string, trending: boolean) =>
+    request(`trending/${tweetId}`, z.object({ tweet_id: z.string(), trending: z.boolean() }), "PUT", { trending }),
 };
