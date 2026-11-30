@@ -393,15 +393,41 @@ test.describe('public pages', () => {
     }
   });
 
-  test('merged home preserves the trending section and curated order', async ({ page }) => {
+  test('home fills twelve unique videos with trending first', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/');
     const trending = page.locator('section[aria-labelledby="trending-heading"]');
     await expect(trending).toBeVisible();
-    await expect(trending.locator(videoLinks)).toHaveCount(3);
-    expect(await trending.locator(videoLinks).evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual([
-      '/video/fixture-video-25', '/video/fixture-video-24', '/video/fixture-video-23',
+    await expect(trending.getByRole('heading', { name: 'Yükselenler' })).toBeVisible();
+    await expect(page.locator(videoLinks)).toHaveCount(12);
+    const links = await trending.locator(videoLinks).evaluateAll(items => items.map(link => link.getAttribute('href')));
+    expect(links).toEqual([
+      '/video/fixture-video-11', '/video/fixture-video-25', '/video/fixture-video-24',
+      '/video/fixture-video-23', '/video/fixture-video-22', '/video/fixture-video-21',
+      '/video/fixture-video-20', '/video/fixture-video-19', '/video/fixture-video-18',
+      '/video/fixture-video-17', '/video/fixture-video-16', '/video/fixture-video-15',
     ]);
+    expect(new Set(links).size).toBe(12);
+    await expect(page.getByText('Henüz yükselen video yok.')).toHaveCount(0);
+  });
+
+  test('home keeps trending videos visible when recent videos fail and retries', async ({ page, context, request, baseURL }, info) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const session = `home-retry-${info.project.name}`;
+    const fixture = `http://127.0.0.1:${process.env.E2E_CATALOG_PORT || '8127'}`;
+    await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL! }]);
+    expect((await request.post(`${fixture}/__fixture__/fail-next`, {
+      data: { session, endpoint: '/api/new_videos', status: 503 },
+    })).ok()).toBe(true);
+
+    await page.goto('/');
+    const trending = page.locator('section[aria-labelledby="trending-heading"]');
+    await expect(trending.locator(videoLinks)).toHaveCount(3);
+    const alert = trending.getByRole('alert');
+    await expect(alert).toContainText('İçerik yüklenemedi.');
+    await alert.getByRole('button', { name: 'Tekrar dene' }).click();
+    await expect(trending.locator(videoLinks)).toHaveCount(12);
+    await expect(alert).toHaveCount(0);
   });
 
   test('home renders videos', async ({ page }) => {

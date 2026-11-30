@@ -211,16 +211,76 @@ export const getRandomVideo = async (excludeIds: readonly string[] = []): Promis
   return transformVideo(result.data);
 };
 
-export const getLastAddedVideos = async (page: number = 1, limit: number = 12): Promise<{ videos: Video[], hasMore: boolean }> => {
+export const getLastAddedVideos = async (
+  page: number = 1, limit: number = 12, signal: AbortSignal = AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS),
+): Promise<{ videos: Video[], hasMore: boolean }> => {
   const response: LatestVideoResponse | null = await fetchFromBackend('/api/new_videos', {
     method: 'POST',
-    body: JSON.stringify({ page, limit })
+    body: JSON.stringify({ page, limit }),
+    signal,
   });
   if (!response || !Array.isArray(response.videos) || typeof response.has_more !== 'boolean') {
     throw new Error('Latest videos request failed');
   }
   const videos = response.videos.map(transformVideo);
   return { videos, hasMore: response.has_more };
+};
+
+export type HomeVideos = { videos: Video[]; trendingFailed: boolean; latestFailed: boolean };
+
+export const getHomeVideos = async (page: number = 1): Promise<HomeVideos> => {
+  const limit = 12;
+  const [trending, latest] = await Promise.allSettled([
+    getTrendingVideos(limit),
+    getLastAddedVideos(page, limit),
+  ]);
+  const videos: Video[] = [];
+  const seen = new Set<string>();
+  const addVideos = (items: Video[]) => {
+    for (const video of items) {
+      if (typeof video.tweet_id !== 'string' || !video.tweet_id.trim()) {
+        throw new Error('Invalid home video ID');
+      }
+      if (!seen.has(video.tweet_id)) {
+        seen.add(video.tweet_id);
+        videos.push(video);
+        if (videos.length === limit) break;
+      }
+    }
+  };
+
+  let trendingFailed = trending.status === 'rejected';
+  let latestFailed = false;
+  if (trending.status === 'fulfilled') {
+    try {
+      addVideos(trending.value.videos);
+    } catch {
+      trendingFailed = true;
+    }
+  }
+  if (videos.length < limit) {
+    if (latest.status === 'rejected') {
+      latestFailed = true;
+    } else {
+      try {
+        let current = latest.value;
+        let currentPage = page;
+        const paginationSignal = AbortSignal.timeout(SECTION_REQUEST_TIMEOUT_MS);
+        while (videos.length < limit) {
+          if (current.videos.length === 0 && current.hasMore) {
+            throw new Error('Latest videos returned an empty page with more results');
+          }
+          addVideos(current.videos);
+          if (videos.length === limit || !current.hasMore) break;
+          paginationSignal.throwIfAborted();
+          current = await getLastAddedVideos(++currentPage, limit, paginationSignal);
+        }
+      } catch {
+        latestFailed = true;
+      }
+    }
+  }
+  return { videos, trendingFailed, latestFailed };
 };
 
 // In-flight request deduplication for video details

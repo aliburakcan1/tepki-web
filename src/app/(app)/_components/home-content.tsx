@@ -10,8 +10,8 @@ import { NavigationProvider, useNavigation } from "@/context/navigation-provider
 import { SearchFilterControls } from "./search-filters";
 import { hasSearchFilters, type SearchFilters } from "@/lib/search-filters";
 
-function HomeContentInner({ query, children, trending, filters }: {
-    query: string; children: ReactNode; trending: ReactNode; filters: SearchFilters | null;
+function HomeContentInner({ query, children, filters }: {
+    query: string; children: ReactNode; filters: SearchFilters | null;
 }) {
     const { t } = useLanguage();
     const { isPending } = useNavigation();
@@ -30,13 +30,14 @@ function HomeContentInner({ query, children, trending, filters }: {
             
             <TagCloud />
 
-            {trending}
-
-            <section className="my-12">
+            <section className="my-12" aria-labelledby={!searching && filters !== null ? "trending-heading" : undefined}>
                 {searching && (
                     <h2 className="text-3xl font-headline font-bold mb-8">
                         {t.home.resultsFor} {query && <>&quot;{query}&quot;</>}
                     </h2>
+                )}
+                {!searching && filters !== null && (
+                    <h2 id="trending-heading" className="text-3xl font-headline font-bold mb-8">{t.home.trendingTitle}</h2>
                 )}
                 {isPending ? (
                     <div className="space-y-8 animate-in fade-in duration-300">
@@ -50,12 +51,12 @@ function HomeContentInner({ query, children, trending, filters }: {
     );
 }
 
-export function HomeContent({ query, children, trending = null, filters = {} }: {
-    query: string; children: ReactNode; trending?: ReactNode; filters?: SearchFilters | null;
+export function HomeContent({ query, children, filters = {} }: {
+    query: string; children: ReactNode; filters?: SearchFilters | null;
 }) {
     return (
         <NavigationProvider>
-            <HomeContentInner query={query} trending={trending} filters={filters}>
+            <HomeContentInner query={query} filters={filters}>
                 {children}
             </HomeContentInner>
         </NavigationProvider>

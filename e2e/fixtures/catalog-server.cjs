@@ -4,7 +4,7 @@ const failures = new Map();
 const searchRequests = new Map();
 const injectableEndpoints = new Set([
   "/api/get_popular_videos", "/api/suggestions", "/api/get_video_details",
-  "/api/videos", "/api/filter-vocabulary",
+  "/api/videos", "/api/filter-vocabulary", "/api/new_videos",
 ]);
 
 const videos = Array.from({ length: 25 }, (_, index) => ({
@@ -100,7 +100,7 @@ http.createServer(async (request, response) => {
     return send(200, { field, items: items.slice(start, start + limit), total: items.length, has_more: start + limit < items.length });
   }
   if (request.method === "GET" && url.pathname === "/api/trending") {
-    return send(200, { videos: videos.slice(0, 3), source: "curated", ends_at: "2030-12-01T00:00:00Z" });
+    return send(200, { videos: [videos[14], videos[0], videos[1], videos[1]], source: "curated", ends_at: "2030-12-01T00:00:00Z" });
   }
   if (request.url === "/log/click") return send(200, { status: "logged" });
   if (request.method === "GET" && url.pathname === "/api/sitemap/videos") {

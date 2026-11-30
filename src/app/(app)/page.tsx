@@ -2,14 +2,14 @@ import { Pagination } from "@/components/pagination";
 import { EmptyVideoState, VideoGrid } from "@/components/video-grid";
 import { VideoCard } from "@/components/video-card";
 import { VideoSkeleton } from "@/components/twitter-video-embed";
-import { getLastAddedVideos, getTrendingVideos, searchVideos } from "@/lib/api-server";
+import { getHomeVideos, searchVideos } from "@/lib/api-server";
 import { Suspense, cache } from "react";
 import { HomeContent } from "./_components/home-content";
 import { SearchFallbackNotice } from "./_components/search-fallback-notice";
-import { TrendingSection, type TrendingLoadState } from "./_components/trending-section";
+import { TrendingSection } from "./_components/trending-section";
 import type { Metadata } from "next";
 import { parseSearchSort, type SearchSort } from "@/lib/search-sort";
-import { InvalidSearchFilters, hasSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from "@/lib/search-filters";
+import { InvalidSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from "@/lib/search-filters";
 import { FilteredEmptyState } from "./_components/search-filters";
 
 export const revalidate = 60; // Revalidate every 60 seconds
@@ -35,11 +35,7 @@ export const metadata: Metadata = {
 // Cache the search/fetch to avoid multiple calls
 const getCachedVideos = cache(async (query: string, page: number, sort: SearchSort, filterKey: string) => {
     const filters = readSearchFilters(new URLSearchParams(filterKey));
-    if (query || hasSearchFilters(filters)) {
-        return await searchVideos(query, page, 12, sort, filters);
-    } else {
-        return { ...await getLastAddedVideos(page), candidate_limit: null };
-    }
+    return await searchVideos(query, page, 12, sort, filters);
 });
 
 type SearchRequestProps = { query: string; page: number; sort: SearchSort; filterKey: string };
@@ -125,14 +121,8 @@ async function StreamingVideoGrid({ query, page, sort, filterKey }: SearchReques
     );
 }
 
-async function TrendingSlot() {
-    let state: TrendingLoadState;
-    try {
-        state = { status: 'success', videos: (await getTrendingVideos(12)).videos };
-    } catch {
-        state = { status: 'error' };
-    }
-    return <TrendingSection initialState={state} />;
+async function TrendingSlot({ page }: { page: number }) {
+    return <TrendingSection initialState={await getHomeVideos(page)} page={page} />;
 }
 
 export default async function HomePage({ searchParams }: {
@@ -154,10 +144,18 @@ export default async function HomePage({ searchParams }: {
         return <HomeContent query={query} filters={null}>{null}</HomeContent>;
     }
     const filterKey = writeSearchFilters(new URLSearchParams(), filters).toString();
-    const trending = query || filterKey ? null : <Suspense fallback={null}><TrendingSlot /></Suspense>;
+    if (!query && !filterKey) {
+        return (
+            <HomeContent query={query} filters={filters}>
+                <Suspense key={page} fallback={<VideoGrid isLoading={true} videos={[]} />}>
+                    <TrendingSlot page={page} />
+                </Suspense>
+            </HomeContent>
+        );
+    }
 
     return (
-        <HomeContent query={query} trending={trending} filters={filters}>
+        <HomeContent query={query} filters={filters}>
             <Suspense fallback={null}>
                 <StreamingSearchFallbackNotice query={query} page={page} sort={sort} filterKey={filterKey} />
             </Suspense>
