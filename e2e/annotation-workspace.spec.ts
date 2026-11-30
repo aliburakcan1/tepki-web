@@ -16,6 +16,7 @@ async function prepare(page: Page) {
   calls.length = 0;
   savedFields = null;
   let draft: typeof fields | null = null;
+  let trending = false;
   let aliases: Array<{
     id: string; canonical_name: string; aliases: string[]; revision: number; updated_at: string;
   }> = [];
@@ -80,7 +81,12 @@ async function prepare(page: Page) {
     }
     if (path.startsWith('editor/')) {
       const published = path === `editor/${tweetId}` ? fields : null;
-      return route.fulfill({ json: { tweet_id: path.slice(7), published, contribution: null } });
+      return route.fulfill({ json: { tweet_id: path.slice(7), published, contribution: null, is_trending: trending } });
+    }
+    if (path.startsWith('trending/')) {
+      trending = route.request().postDataJSON().trending;
+      calls.push(`trending:${trending}`);
+      return route.fulfill({ json: { tweet_id: path.slice(9), trending } });
     }
     if (path === 'vocabulary') {
       const query = (url.searchParams.get('q') ?? '').toLocaleLowerCase('tr');
@@ -143,6 +149,11 @@ test('editor is centered, prefilled and responsive with context in the same form
   await expect(page.locator('iframe[title="Controlled tweet preview"]')).toBeVisible();
   await expect(page.getByLabel(/Başlık|Title/, { exact: false })).toHaveValue(fields.title);
   await expect(page.getByLabel(/Videoda söylenenler|Spoken words/)).toHaveValue(fields.content);
+  const trending = page.getByRole('checkbox', { name: /Yükselenlerde göster|Show in trending/i });
+  await expect(trending).not.toBeChecked();
+  await trending.click();
+  await expect(trending).toBeChecked();
+  expect(calls).toContain('trending:true');
   await expect(page.locator('details')).toHaveCount(0);
   const main = page.getByRole('region', { name: /Temel bilgiler|Main information/ });
   await expect(main.getByRole('button', { name: /: Example show$/ })).toBeVisible();
