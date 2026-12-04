@@ -12,6 +12,7 @@ const videos = Array.from({ length: 25 }, (_, index) => ({
   title: `Fixture video ${25 - index}`,
   timestamp: index + 1,
   views: (index % 13) * 100,
+  duration: index === 0 ? 5 : index === 1 ? 5.001 : index === 3 ? 4 : 0,
   people: [index < 20 ? "Ada" : "Grace"],
   program: [index % 2 ? "First show" : "Second show"],
   sport: [index % 3 ? "Football" : "Basketball"],

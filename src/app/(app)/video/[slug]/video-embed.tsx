@@ -10,6 +10,7 @@ import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { Download, Heart, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Video } from "@/lib/types";
+import { SoundStickerButton } from "@/components/sound-sticker-button";
 
 interface VideoEmbedProps {
     video: Video;
@@ -34,7 +35,8 @@ export function VideoEmbed({ video }: VideoEmbedProps) {
             <CardContent className="p-0">
                 <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} />
             </CardContent>
-            <CardFooter className="p-4 flex justify-between items-center">
+            <CardFooter className="p-4 flex flex-wrap gap-y-2 justify-between items-center">
+                <SoundStickerButton video={video} />
                 <div className="flex gap-1">
                     <Button
                         variant="ghost"

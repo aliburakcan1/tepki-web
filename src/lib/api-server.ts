@@ -93,7 +93,8 @@ function transformVideo(apiVideo: any): Video {
     views: apiVideo.views || 0,
     added_at: apiVideo.added_at,
     description: apiVideo.description || undefined,
-    duration: apiVideo.duration || undefined,
+    duration: typeof apiVideo.duration === 'number' && Number.isFinite(apiVideo.duration) && apiVideo.duration > 0
+      ? apiVideo.duration : undefined,
     author: apiVideo.author || undefined,
     author_username: apiVideo.author_username,
     people: Array.isArray(apiVideo.people) ? apiVideo.people : [],

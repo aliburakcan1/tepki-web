@@ -186,6 +186,19 @@ are required.
 
 ## Public video cards
 
+Videos with a known duration greater than zero and at most five seconds offer
+“Make sound sticker” on public cards and the detail page. The dialog downloads
+the source through the existing proxy and processes it locally into a square,
+sound-bearing MP4, preserving the original audio. Framing can be adjusted along
+the long edge. Files over 40 MiB, dimensions over 4096 pixels, videos without an audio track,
+unverified or over-five-second durations, and unsupported codecs are rejected
+explicitly. Processing requires browser media codec support and is not guaranteed
+on all devices. WhatsApp sound-sticker import may be available only in Android
+Beta accounts where the feature is enabled; elsewhere the MP4 is a normal video.
+The media processing library is Mediabunny
+([MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/);
+[source for version 1.66.5](https://github.com/Vanilagy/mediabunny/tree/v1.66.5)).
+
 Public previews use X's embed with a text-less `twitter-tweet` blockquote, which
 makes X render only the media (not the full tweet card). Cards retain the
 title, annotation links and actions; a valid `author_username` from the catalog

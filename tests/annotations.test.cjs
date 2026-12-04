@@ -5,6 +5,14 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
+test("sound sticker eligibility uses a finite positive duration up to five seconds", () => {
+  const { isStickerDuration } = load("src/lib/sticker-duration.ts");
+  for (const value of [0.001, 4.999, 5]) assert.equal(isStickerDuration(value), true);
+  for (const value of [0, -1, 5.001, NaN, Infinity, "5", null, undefined]) {
+    assert.equal(isStickerDuration(value), false);
+  }
+});
+
 test("public previews render media-only blockquotes while admin previews retain full tweets", async () => {
   const previous = { window: global.window, document: global.document, MutationObserver: global.MutationObserver };
   const calls = [];
