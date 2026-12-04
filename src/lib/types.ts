@@ -7,7 +7,7 @@ export interface Video {
   views?: number;
   added_at?: string;
   description?: string;
-  duration?: string;
+  duration?: number;
   author?: string;
   author_username?: string | null;
   people?: string[];

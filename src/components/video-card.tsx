@@ -27,6 +27,7 @@ import { getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { SectionError } from "@/components/section-error";
 import { FILTER_FIELDS, filterHref } from "@/lib/search-filters";
+import { SoundStickerButton } from "./sound-sticker-button";
 
 
 export function VideoCard({ video, position }: { video: Video, position?: number }) {
@@ -112,7 +113,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
                     ))}
                 </div>
             </CardHeader>
-            <CardFooter className="p-4 pt-0 flex justify-between items-center">
+            <CardFooter className="p-4 pt-0 flex flex-wrap gap-y-2 justify-between items-center">
+                <SoundStickerButton video={video} />
                 <div className="flex gap-1">
                     <Button
                         variant="ghost"

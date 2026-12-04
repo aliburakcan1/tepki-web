@@ -42,6 +42,7 @@
     "embla-carousel-react": "^8.6.0",
     "firebase": "^13.1.0",
     "lucide-react": "^1.65.0",
+    "mediabunny": "^1.66.5",
     "next": "^16.4.6",
     "patch-package": "^8.0.1",
     "react": "^19.3.1",
