@@ -28,6 +28,9 @@ export const metadata: Metadata = {
     template: '%s | Tepki',
   },
   description: 'Tepki videolarını keşfet, ara ve paylaş.',
+  other: {
+    'google-adsense-account': 'ca-pub-6468832329402098',
+  },
   openGraph: {
     type: 'website',
     locale: 'tr_TR',
