@@ -174,7 +174,7 @@ export const getPopularVideos = async (days: number = 7, limit: number = 12, per
   return response.videos.map(transformVideo);
 };
 
-export const getTrendingVideos = async (limit: number = 12): Promise<{ videos: Video[]; source: 'curated' | 'popular'; endsAt: string | null }> => {
+export const getTrendingVideos = async (limit: number = 36): Promise<{ videos: Video[]; source: 'curated' | 'popular'; endsAt: string | null }> => {
   const response: { videos: any[]; source: 'curated' | 'popular'; ends_at: string | null } | null =
     await fetchFromBackend(`/api/trending?limit=${limit}`, {
       method: 'GET',
@@ -230,7 +230,7 @@ export const getLastAddedVideos = async (
 export type HomeVideos = { videos: Video[]; trendingFailed: boolean; latestFailed: boolean };
 
 export const getHomeVideos = async (page: number = 1): Promise<HomeVideos> => {
-  const limit = 12;
+  const limit = 36;
   const [trending, latest] = await Promise.allSettled([
     getTrendingVideos(limit),
     getLastAddedVideos(page, limit),

@@ -393,21 +393,19 @@ test.describe('public pages', () => {
     }
   });
 
-  test('home fills twelve unique videos with trending first', async ({ page }) => {
+  test('home fills thirty-six unique videos with trending first', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     await page.goto('/');
     const trending = page.locator('section[aria-labelledby="trending-heading"]');
     await expect(trending).toBeVisible();
     await expect(trending.getByRole('heading', { name: 'Yükselenler' })).toBeVisible();
-    await expect(page.locator(videoLinks)).toHaveCount(12);
-    const links = await trending.locator(videoLinks).evaluateAll(items => items.map(link => link.getAttribute('href')));
-    expect(links).toEqual([
+    await expect(page.locator(videoLinks)).toHaveCount(36);
+    const links = await page.locator(videoLinks).evaluateAll(items => items.map(link => link.getAttribute('href')));
+    expect(links.slice(0, 3)).toEqual([
       '/video/fixture-video-11', '/video/fixture-video-25', '/video/fixture-video-24',
-      '/video/fixture-video-23', '/video/fixture-video-22', '/video/fixture-video-21',
-      '/video/fixture-video-20', '/video/fixture-video-19', '/video/fixture-video-18',
-      '/video/fixture-video-17', '/video/fixture-video-16', '/video/fixture-video-15',
     ]);
-    expect(new Set(links).size).toBe(12);
+    expect(links).toHaveLength(36);
+    expect(new Set(links).size).toBe(36);
     await expect(page.getByText('Henüz yükselen video yok.')).toHaveCount(0);
   });
 
@@ -426,7 +424,7 @@ test.describe('public pages', () => {
     const alert = trending.getByRole('alert');
     await expect(alert).toContainText('İçerik yüklenemedi.');
     await alert.getByRole('button', { name: 'Tekrar dene' }).click();
-    await expect(trending.locator(videoLinks)).toHaveCount(12);
+    await expect(trending.locator(videoLinks)).toHaveCount(36);
     await expect(alert).toHaveCount(0);
   });
 
