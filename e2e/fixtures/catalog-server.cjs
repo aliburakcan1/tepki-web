@@ -8,19 +8,34 @@ const injectableEndpoints = new Set([
 ]);
 
 const videos = Array.from({ length: 25 }, (_, index) => ({
-  tweet_id: (1900000000000000000n + BigInt(25 - index)).toString(),
-  title: `Fixture video ${25 - index}`,
-  timestamp: index + 1,
-  views: (index % 13) * 100,
-  duration: index === 0 ? 5 : index === 1 ? 5.001 : index === 3 ? 4 : 0,
-  people: [index < 20 ? "Ada" : "Grace"],
-  program: [index % 2 ? "First show" : "Second show"],
-  sport: [index % 3 ? "Football" : "Basketball"],
-  url: `https://x.com/i/status/${1900000000000000000n + BigInt(25 - index)}`,
-  ...(index === 0 ? { author_username: "fixture_source" } : {}),
-  ...(index === 1 ? { author_username: "bad/name", program: ["First show", "Second show"], art: ["Painting", "Theatre"] } : {}),
-  ...(index === 2 ? { program: "Legacy show" } : {}),
+    tweet_id: (1900000000000000000n + BigInt(25 - index)).toString(),
+    title: `Fixture video ${25 - index}`,
+    timestamp: index + 1,
+    views: (index % 13) * 100,
+    duration: index === 0 ? 5 : index === 1 ? 5.001 : index === 3 ? 4 : 0,
+    people: [index < 20 ? "Ada" : "Grace"],
+    program: [index % 2 ? "First show" : "Second show"],
+    sport: [index % 3 ? "Football" : "Basketball"],
+    url: `https://x.com/i/status/${1900000000000000000n + BigInt(25 - index)}`,
+    ...(index === 0 ? { author_username: "fixture_source" } : {}),
+    ...(index === 1 ? { author_username: "bad/name", program: ["First show", "Second show"], art: ["Painting", "Theatre"] } : {}),
+    ...(index === 2 ? { program: "Legacy show" } : {}),
 }));
+
+const homeVideos = [
+  ...videos,
+  ...Array.from({ length: 11 }, (_, index) => ({
+    tweet_id: (1900000000000000200n + BigInt(index)).toString(),
+    title: `Fixture extra video ${index + 1}`,
+    timestamp: 26 + index,
+    views: 0,
+    duration: 0,
+    people: ["Grace"],
+    program: ["First show"],
+    sport: ["Football"],
+    url: `https://x.com/i/status/${1900000000000000200n + BigInt(index)}`,
+  })),
+];
 
 const randomVideos = [
   ...videos,
@@ -175,7 +190,8 @@ http.createServer(async (request, response) => {
       } : {}),
     });
   }
-  return send(200, { videos: videos.slice(skip, skip + limit), has_more: skip + limit < videos.length });
+  const latestVideos = limit >= 36 ? homeVideos : videos;
+  return send(200, { videos: latestVideos.slice(skip, skip + limit), has_more: skip + limit < latestVideos.length });
 }).listen(Number(process.env.E2E_CATALOG_PORT || 8127), "127.0.0.1", () => {
   console.log(`Synthetic catalog fixture listening on 127.0.0.1:${process.env.E2E_CATALOG_PORT || 8127}`);
 });
