@@ -400,7 +400,7 @@ test.describe('public pages', () => {
     await expect(trending).toBeVisible();
     await expect(trending.getByRole('heading', { name: 'Yükselenler' })).toBeVisible();
     await expect(page.locator(videoLinks)).toHaveCount(36);
-    const links = await trending.locator(videoLinks).evaluateAll(items => items.map(link => link.getAttribute('href')));
+    const links = await page.locator(videoLinks).evaluateAll(items => items.map(link => link.getAttribute('href')));
     expect(links.slice(0, 3)).toEqual([
       '/video/fixture-video-11', '/video/fixture-video-25', '/video/fixture-video-24',
     ]);

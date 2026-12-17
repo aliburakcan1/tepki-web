@@ -13,8 +13,23 @@ async function setThemeAndWaitForAnimations(page: Page, dark: boolean) {
     document.documentElement.classList.toggle('dark', value);
     // Theme changes start CSS transitions on the next frame.
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const finite = document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.allSettled(finite.map(animation => animation.finished));
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const finite = document.getAnimations().filter(animation =>
+        animation.effect?.getComputedTiming().iterations !== Infinity
+        && animation.playState !== 'finished'
+        && animation.playState !== 'idle',
+      );
+      if (finite.length) {
+        await Promise.allSettled(finite.map(animation => animation.finished));
+      } else {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        if (!document.getAnimations().some(animation =>
+          animation.effect?.getComputedTiming().iterations !== Infinity
+          && animation.playState !== 'finished'
+          && animation.playState !== 'idle',
+        )) return;
+      }
+    }
   }, dark);
 }
 
