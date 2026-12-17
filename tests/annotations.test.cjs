@@ -877,7 +877,7 @@ test("latest-video server client uses has_more and rejects failed or malformed r
 test("trending API transforms curated and fallback responses", async () => {
   const previousFetch = global.fetch;
   global.fetch = async (url) => {
-    assert.ok(url.endsWith("/api/trending?limit=12"));
+    assert.ok(url.endsWith("/api/trending?limit=36"));
     return Response.json({
       videos: [{ tweet_id: "123", title: "Trending", url: "https://x.com/i/status/123" }],
       source: "curated",
@@ -910,7 +910,7 @@ test("home videos prioritize trending, deduplicate, and fill from later recent p
   let trending = [30, 2, 2, 1];
   let pages = {
     1: { videos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3], has_more: true },
-    2: { videos: [10, 11, 12], has_more: false },
+    2: { videos: Array.from({ length: 27 }, (_, i) => i + 10), has_more: false },
   };
   let requestedPages = [];
   global.fetch = async (url, options) => {
@@ -920,7 +920,7 @@ test("home videos prioritize trending, deduplicate, and fill from later recent p
     }
     assert.equal(endpoint, "/api/new_videos");
     const body = JSON.parse(options.body);
-    assert.equal(body.limit, 12);
+    assert.equal(body.limit, 36);
     requestedPages.push(body.page);
     const response = pages[body.page];
     assert.ok(response);
@@ -937,16 +937,19 @@ test("home videos prioritize trending, deduplicate, and fill from later recent p
     });
     const ids = result => result.videos.map(item => item.tweet_id);
     const mixed = await getHomeVideos();
-    assert.deepEqual(ids(mixed), ["30", "2", "1", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
+    assert.deepEqual(ids(mixed), [
+      "30", "2", "1",
+      ...Array.from({ length: 34 }, (_, i) => i + 3).filter(id => id !== 30).map(String),
+    ]);
     assert.deepEqual(requestedPages, [1, 2]);
     assert.equal(mixed.trendingFailed, false);
     assert.equal(mixed.latestFailed, false);
 
     trending = [];
-    pages = { 1: { videos: Array.from({ length: 12 }, (_, i) => i + 1), has_more: false } };
+    pages = { 1: { videos: Array.from({ length: 36 }, (_, i) => i + 1), has_more: false } };
     requestedPages = [];
     const recentOnly = await getHomeVideos();
-    assert.deepEqual(ids(recentOnly), Array.from({ length: 12 }, (_, i) => String(i + 1)));
+    assert.deepEqual(ids(recentOnly), Array.from({ length: 36 }, (_, i) => String(i + 1)));
     assert.deepEqual(requestedPages, [1]);
     assert.equal(recentOnly.trendingFailed, false);
     assert.equal(recentOnly.latestFailed, false);
@@ -956,10 +959,10 @@ test("home videos prioritize trending, deduplicate, and fill from later recent p
     assert.deepEqual(ids(shortCatalog), ["1", "2"]);
     assert.equal(shortCatalog.latestFailed, false);
 
-    trending = Array.from({ length: 14 }, (_, i) => i + 20);
+    trending = Array.from({ length: 40 }, (_, i) => i + 20);
     requestedPages = [];
     const fullTrending = await getHomeVideos();
-    assert.deepEqual(ids(fullTrending), Array.from({ length: 12 }, (_, i) => String(i + 20)));
+    assert.deepEqual(ids(fullTrending), Array.from({ length: 36 }, (_, i) => String(i + 20)));
     assert.deepEqual(requestedPages, [1]);
   } finally {
     global.fetch = previousFetch;
