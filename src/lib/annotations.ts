@@ -78,6 +78,14 @@ export const peopleAliasSchema = z.object({
 });
 export type PeopleAlias = z.infer<typeof peopleAliasSchema>;
 const peopleAliasListSchema = z.object({ items: z.array(peopleAliasSchema), has_more: z.boolean() });
+export const noiseTermSchema = z.object({
+  id: z.string(),
+  phrase: z.string(),
+  revision: z.number().int().positive(),
+  updated_at: z.string(),
+});
+export type NoiseTerm = z.infer<typeof noiseTermSchema>;
+const noiseTermListSchema = z.object({ items: z.array(noiseTermSchema), has_more: z.boolean() });
 
 export const emptyAnnotation: AnnotationFields = {
   title: "", content: "", people: [], tags: [], program: [], music: [], animal: [], sport: [], art: [],
@@ -143,6 +151,14 @@ export const annotationApi = {
     }),
   deleteAlias: (current: PeopleAlias) =>
     request(`aliases/${current.id}/delete`, z.object({ deleted: z.literal(true) }), "POST", { revision: current.revision }),
+  noiseTerms: (page: number, query = "", signal?: AbortSignal) =>
+    request(`noise-terms?${new URLSearchParams({ page: String(page), q: query })}`, noiseTermListSchema, "GET", undefined, signal),
+  saveNoiseTerm: (phrase: string, current: NoiseTerm | null) =>
+    request(current ? `noise-terms/${current.id}` : "noise-terms", noiseTermSchema, current ? "PUT" : "POST", {
+      phrase, ...(current ? { revision: current.revision } : {}),
+    }),
+  deleteNoiseTerm: (current: NoiseTerm) =>
+    request(`noise-terms/${current.id}/delete`, z.object({ deleted: z.literal(true) }), "POST", { revision: current.revision }),
   setTrending: (tweetId: string, trending: boolean) =>
     request(`trending/${tweetId}`, z.object({ tweet_id: z.string(), trending: z.boolean() }), "PUT", { trending }),
 };
