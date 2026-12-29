@@ -1,6 +1,10 @@
 export const annotationCopy = {
   tr: {
-    aliasesTitle: "İsim eşleştirmeleri", aliasesHint: "Admin tarafından eş anlamlı kabul edilen adlar. Tam kişi adıyla arama iki yönde genişletilir; videoların etiketleri değişmez.",
+    aliasesTitle: "İsim eşleştirmeleri", aliasesHint: "Admin tarafından eş anlamlı kabul edilen adlar. Arama, ad tek başına ya da cümle içinde geçtiğinde iki yönde genişletilir; videoların etiketleri değişmez.",
+    noiseTitle: "Arama dolgu ifadeleri", noiseHint: "Aramada yok sayılan rica kalıpları (ör. \"bulur musun\", \"var mı\", \"videosu\"). Bütün kelime olarak, büyük/küçük harf ve Türkçe karakter farkı gözetmeden çıkarılır; bitişik yazımı da (\"bulurmusun\") yakalanır. @etiketler her zaman çıkarılır. Değişiklikler bir dakika içinde etkinleşir.",
+    noisePhrase: "İfade", noiseNew: "Yeni ifade", noiseSave: "İfadeyi kaydet", noiseSaved: "İfade kaydedildi.",
+    noiseEmpty: "İfade bulunamadı.", noiseDeleteConfirm: "Bu ifadeyi silmek istiyor musun?", noiseDeleted: "İfade silindi.",
+    noiseSearch: "İfade ara",
     canonicalName: "Ana ad", aliasNames: "Diğer adlar", aliasNamesHint: "Her satıra bir ad yaz. En fazla 25 ad, her biri en fazla 100 karakter.",
     aliasNew: "Yeni eşleştirme", aliasSave: "Eşleştirmeyi kaydet", aliasSaved: "Eşleştirme kaydedildi.",
     aliasEmpty: "İsim eşleştirmesi bulunamadı.", aliasDelete: "Sil", aliasDeleteConfirm: "Bu isim eşleştirmesini silmek istiyor musun?",
@@ -59,7 +63,11 @@ export const annotationCopy = {
     suggestionsUnavailable: "Öneriler şu anda kullanılamıyor; alanları elle doldurmaya devam edebilirsin.",
   },
   en: {
-    aliasesTitle: "Name mappings", aliasesHint: "Names explicitly treated as equivalent by an admin. Full-name searches expand both ways; video labels stay unchanged.",
+    aliasesTitle: "Name mappings", aliasesHint: "Names explicitly treated as equivalent by an admin. Searches expand both ways whether the name is the whole query or part of it; video labels stay unchanged.",
+    noiseTitle: "Search filler phrases", noiseHint: "Request phrases ignored in search (e.g. \"bulur musun\", \"var mı\", \"videosu\"). Removed as whole words regardless of case or Turkish characters; written-together forms (\"bulurmusun\") also match. @mentions are always removed. Changes apply within a minute.",
+    noisePhrase: "Phrase", noiseNew: "New phrase", noiseSave: "Save phrase", noiseSaved: "Phrase saved.",
+    noiseEmpty: "No phrases found.", noiseDeleteConfirm: "Delete this phrase?", noiseDeleted: "Phrase deleted.",
+    noiseSearch: "Search phrases",
     canonicalName: "Canonical name", aliasNames: "Other names", aliasNamesHint: "One name per line. Up to 25 names, each at most 100 characters.",
     aliasNew: "New mapping", aliasSave: "Save mapping", aliasSaved: "Mapping saved.",
     aliasEmpty: "No name mappings found.", aliasDelete: "Delete", aliasDeleteConfirm: "Delete this name mapping?",

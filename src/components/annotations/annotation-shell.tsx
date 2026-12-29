@@ -59,6 +59,7 @@ function AuthorizedContent({ children, adminOnly, compact }: { children: React.R
             { href: "/annotate", label: a.title, active: pathname.startsWith("/annotate") },
             { href: "/admin/annotations/catalog", label: a.catalog, active: pathname === "/admin/annotations/catalog" },
             { href: "/admin/aliases", label: a.aliasesTitle, active: pathname === "/admin/aliases" },
+            { href: "/admin/noise-terms", label: a.noiseTitle, active: pathname === "/admin/noise-terms" },
           ] : []),
           { href: "/contributions", label: a.mine, active: pathname === "/contributions" },
         ].map(link => <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined}

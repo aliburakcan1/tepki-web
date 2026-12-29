@@ -102,10 +102,11 @@ per name). These are explicit admin-approved equivalences, including any
 actor/character pairs the admin intentionally groups; there is no automatic
 role inference. Existing annotation labels are never rewritten.
 
-Search expands an exact full-name query in both directions, ignoring case and
-normalizing Unicode/whitespace. Partial names and a name embedded in a longer
-query are not expanded. MongoDB matches all group names; Qdrant uses a shared
-fusion of dense/sparse prefetches for each name. Unmapped queries are not expanded.
+Search expands a name in both directions when it is the whole query, ignoring case
+and normalizing Unicode/whitespace. A name embedded in a longer query as whole words
+is replaced in place (at most four variants); partial names are not expanded.
+MongoDB matches all group names; Qdrant uses a shared fusion of dense/sparse
+prefetches for each variant. Unmapped queries are not expanded.
 No reindex or production seed is required to deploy the code.
 
 Creating or editing a group whose name overlaps another group returns a conflict;
@@ -117,6 +118,16 @@ unsaved input. Deleting requires confirmation.
 Deploy the companion service first and verify `/api/annotations/aliases` appears
 in its OpenAPI schema before deploying this UI. Production groups must be entered
 explicitly by an administrator; test examples are seeded only in dev.
+
+## Search filler phrase administration
+
+Firebase administrators manage request phrases ignored by search (for example
+"bulur musun", "var mı", "videosu") at `/admin/noise-terms`. Each phrase is
+1–60 characters. The service removes them as whole words, ignoring case and
+Turkish characters, and also matches written-together forms ("bulurmusun");
+@mentions are always removed. If nothing would remain, the original query is used.
+Changes apply within a minute. Update/delete requests include revisions.
+Deploy the companion service (`/api/annotations/noise-terms`) before this UI.
 
 Controlled browser regressions use synthetic Firebase responses and annotation
 data, without real accounts or database writes. With a local web server running:

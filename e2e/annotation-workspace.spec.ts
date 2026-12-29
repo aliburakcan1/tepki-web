@@ -20,6 +20,7 @@ async function prepare(page: Page) {
   let aliases: Array<{
     id: string; canonical_name: string; aliases: string[]; revision: number; updated_at: string;
   }> = [];
+  let noiseTerms: Array<{ id: string; phrase: string; revision: number; updated_at: string }> = [];
   const now = Math.floor(Date.now() / 1000);
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? 'tepki-social';
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -77,6 +78,25 @@ async function prepare(page: Page) {
         return route.fulfill({ json: { deleted: true } });
       }
       Object.assign(current, body, { revision: current.revision + 1, updated_at: new Date().toISOString() });
+      return route.fulfill({ json: current });
+    }
+    if (path === 'noise-terms') {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { items: noiseTerms, has_more: false } });
+      const body = route.request().postDataJSON();
+      const item = { phrase: body.phrase, id: '000000000000000000000004', revision: 1, updated_at: new Date().toISOString() };
+      noiseTerms.push(item);
+      return route.fulfill({ json: item });
+    }
+    if (path.startsWith('noise-terms/')) {
+      const body = route.request().postDataJSON();
+      const current = noiseTerms.find(item => item.id === path.split('/')[1]);
+      if (!current) return route.fulfill({ status: 404, json: { detail: 'Phrase not found' } });
+      if (current.revision !== body.revision) return route.fulfill({ status: 409, json: { detail: 'Phrase changed' } });
+      if (path.endsWith('/delete')) {
+        noiseTerms = noiseTerms.filter(item => item.id !== current.id);
+        return route.fulfill({ json: { deleted: true } });
+      }
+      Object.assign(current, { phrase: body.phrase, revision: current.revision + 1, updated_at: new Date().toISOString() });
       return route.fulfill({ json: current });
     }
     if (path.startsWith('editor/')) {
@@ -315,6 +335,26 @@ test('name lookup administration creates, edits, preserves conflicted input and 
   await item.getByRole('button', { name: /Sil|Delete/, exact: true }).click();
   await expect(item).toHaveCount(0);
   await expect(page.getByText(/İsim eşleştirmesi bulunamadı|No name mappings found/)).toBeVisible();
+});
+
+test('search filler phrase administration creates, edits and deletes phrases', async ({ page }) => {
+  await prepare(page);
+  await login(page, '/admin/noise-terms');
+  const phrase = page.getByLabel(/^(İfade|Phrase)$/);
+  const save = page.getByRole('button', { name: /İfadeyi kaydet|Save phrase/, exact: true });
+  await phrase.fill('bulur musun');
+  await save.click();
+  const item = page.locator('article');
+  await expect(item).toContainText('bulur musun');
+  await item.getByRole('button', { name: /Düzenle|Edit/, exact: true }).click();
+  await expect(phrase).toHaveValue('bulur musun');
+  await phrase.fill('bulabilir misin');
+  await save.click();
+  await expect(item).toContainText('bulabilir misin');
+  page.once('dialog', dialog => dialog.accept());
+  await item.getByRole('button', { name: /Sil|Delete/, exact: true }).click();
+  await expect(item).toHaveCount(0);
+  await expect(page.getByText(/İfade bulunamadı|No phrases found/)).toBeVisible();
 });
 
 test('name lookup reload clears an earlier error when the language changes', async ({ page }) => {
