@@ -52,7 +52,10 @@ export async function proxy(request: NextRequest) {
   }
   for (const name of identity.remove) response.cookies.delete(name);
   // Static pages are otherwise sent with s-maxage; a shared cache must never store one visitor's ids.
-  if (identity.set.length || identity.remove.length) response.headers.set("Cache-Control", "private, no-cache");
+  // API routes set their own, possibly stricter, policy.
+  if ((identity.set.length || identity.remove.length) && !request.nextUrl.pathname.startsWith("/api/")) {
+    response.headers.set("Cache-Control", "private, no-cache");
+  }
   return response;
 }
 
