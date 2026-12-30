@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useLanguage } from '@/context/language-provider';
+import { track } from '@/lib/analytics';
 import type { Video } from '@/lib/types';
 import type { StickerErrorCode, StickerSourceInfo } from '@/lib/sound-sticker';
 
@@ -58,6 +59,7 @@ export default function SoundStickerDialog({ video, onClose }: { video: Video; o
       } catch (cause) {
         if (active) {
           console.error('Sticker source failed', cause);
+          track('sticker_failed', { tweet_id: video.tweet_id, props: { step: 'source', code: media && cause instanceof media.StickerError ? cause.code : 'error' } });
           setError(media && cause instanceof media.StickerError ? cause.code : 'error');
         }
       } finally {
@@ -89,9 +91,13 @@ export default function SoundStickerDialog({ video, onClose }: { video: Video; o
       const output = await media.createSoundSticker(source.blob, source.info, position, controller.signal, value => {
         if (operation.current === controller) setProgress(value);
       });
-      if (!controller.signal.aborted) setResult(output);
+      if (!controller.signal.aborted) {
+        setResult(output);
+        track('sticker_created', { tweet_id: video.tweet_id });
+      }
     } catch (cause) {
       console.error('Sticker conversion failed', cause);
+      track('sticker_failed', { tweet_id: video.tweet_id, props: { step: 'convert', code: media && cause instanceof media.StickerError ? cause.code : 'error' } });
       if (operation.current === controller) {
         setError(media && cause instanceof media.StickerError ? cause.code : 'error');
       }
@@ -119,6 +125,7 @@ export default function SoundStickerDialog({ video, onClose }: { video: Video; o
     setShareError(false);
     try {
       await navigator.share({ files: [new File([result], `tepki-${video.tweet_id}.mp4`, { type: 'video/mp4' })] });
+      track('sticker_share', { tweet_id: video.tweet_id });
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
         console.error('Sticker sharing failed', cause);
@@ -185,7 +192,8 @@ export default function SoundStickerDialog({ video, onClose }: { video: Video; o
           {error && !processing && <Button onClick={retry}>{t.sticker.retry}</Button>}
           {resultUrl && (
             <Button asChild>
-              <a href={resultUrl} download={`tepki-${video.tweet_id}.mp4`}>{t.sticker.download}</a>
+              <a href={resultUrl} download={`tepki-${video.tweet_id}.mp4`}
+                onClick={() => track('sticker_download', { tweet_id: video.tweet_id })}>{t.sticker.download}</a>
             </Button>
           )}
           {canShare && <Button variant="outline" onClick={() => void share()}>{t.sticker.share}</Button>}

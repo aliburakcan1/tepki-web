@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLanguage } from "@/context/language-provider";
+import { track } from "@/lib/analytics";
 import {
   annotationApi, AnnotationRequestError, emptyAnnotation,
   type AnnotationEditorData, type AnnotationFields, type Contribution,
@@ -160,7 +161,9 @@ export function AnnotationEditor({ tweetId }: { tweetId: string }) {
       setNewRevision(false);
       setNotice(a.publishedNext);
       nextInput.current?.focus();
+      track("contribution_publish", { tweet_id: tweetId, props: { ok: true } });
     } catch (err) {
+      track("contribution_publish", { tweet_id: tweetId, props: { ok: false } });
       if (err instanceof AnnotationRequestError && err.status === 409) setConflict(true);
       setError(err instanceof Error ? err.message : a.failed);
     } finally { setBusy(false); }

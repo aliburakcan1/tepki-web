@@ -8,6 +8,7 @@ import { useAuth } from '@/context/auth-provider';
 import { useLanguage } from '@/context/language-provider';
 import { getVideoDetailsAction } from '@/app/actions';
 import { db } from '@/lib/firebase';
+import { track } from '@/lib/analytics';
 import { 
     doc, 
     getDoc, 
@@ -100,6 +101,7 @@ export const useFavorites = () => {
 
   const toggleFavorite = async (video: Video) => {
     if (!user) {
+        track('favorite_login_required', { tweet_id: video.tweet_id });
         toast({
             title: t.favorites.loginRequired,
             description: t.favorites.loginRequiredDescription,

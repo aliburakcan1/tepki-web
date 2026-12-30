@@ -52,6 +52,7 @@ function TwitterVideoEmbed({ tweetId, title, source, position, searchId }: Twitt
       if (active) {
         console.error("[X embed] Failed to render video", error);
         setStatus("failed");
+        track("video_embed_failed", { tweet_id: tweetId, source, position, search_id: searchId });
       }
     });
 
@@ -59,6 +60,7 @@ function TwitterVideoEmbed({ tweetId, title, source, position, searchId }: Twitt
       active = false;
       host.remove();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- analytics context must not reload the embed.
   }, [shouldLoad, tweetId]);
 
   // The X player is a cross-origin iframe; focus moving into it is the only play signal we get.

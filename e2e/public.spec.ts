@@ -416,6 +416,27 @@ test.describe('public pages', () => {
     await expect(alert).toHaveCount(0);
   });
 
+  test('seen videos and language changes are recorded', async ({ page }) => {
+    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
+    const events: Array<{ action: string; props?: Record<string, unknown> }> = [];
+    // Beacon bodies are not readable from route handlers; exercise the fetch fallback.
+    await page.addInitScript(() => { navigator.sendBeacon = () => false; });
+    await page.route('**/api/log/event', route => {
+      events.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/?query=fixture');
+    // Cards count only once half of them is on screen.
+    await page.getByRole('link', { name: 'Fixture video 25', exact: true }).scrollIntoViewIfNeeded();
+    await expect.poll(() => events.find(event => event.action === 'impression')?.props?.tweet_ids).toMatch(/^\d+(,\d+)*$/);
+    const shown = events.filter(event => event.action === 'impression').flatMap(event => String(event.props!.tweet_ids).split(','));
+    expect(new Set(shown).size).toBe(shown.length);
+
+    await page.getByRole('button', { name: /Dil: Türkçe/ }).click();
+    await page.getByRole('menuitem', { name: /English/ }).click();
+    await expect.poll(() => events.find(event => event.action === 'language_change')?.props?.language).toBe('en');
+  });
+
   test('home renders videos', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator(videoLinks).first()).toBeVisible();

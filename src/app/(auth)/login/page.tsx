@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { authFailure, track } from "@/lib/analytics";
 import { authDestination, AuthReturnLink } from "../return-link";
 
 export default function LoginPage() {
@@ -47,9 +48,11 @@ export default function LoginPage() {
     async function onSubmit(values: z.infer<typeof formSchema>) {
         setIsLoading(true);
         try {
+            track('auth_submit', { props: { form: 'login', method: 'email' } });
             await logIn(values.email, values.password);
             router.push(authDestination());
         } catch (error) {
+            track('auth_failed', { props: { form: 'login', method: 'email', code: authFailure(error) } });
             toast({
                 title: t.login.loginFailed,
                 description: t.login.loginFailedDesc,
@@ -63,9 +66,11 @@ export default function LoginPage() {
     async function handleGoogleSignIn() {
         setIsLoading(true);
         try {
+            track('auth_submit', { props: { form: 'login', method: 'google' } });
             await signInWithGoogle();
             router.push(authDestination());
         } catch (error) {
+             track('auth_failed', { props: { form: 'login', method: 'google', code: authFailure(error) } });
              toast({
                 title: t.login.loginFailed,
                 description: t.login.googleSignInFailed,

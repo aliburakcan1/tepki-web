@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useState, type ReactNode } from "react";
 import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
+import { track } from "@/lib/analytics";
 import { useNavigation } from "@/context/navigation-provider";
 import { useAuth } from "@/context/auth-provider";
 import { parseSearchSort } from "@/lib/search-sort";
@@ -87,6 +88,7 @@ export function SearchHandler({ memberRankingEnabled, children }: {
                 {!loading && (user && !user.isAnonymous ? t.search.memberRankingEnabled : <>
                     {t.search.memberRanking}{" "}
                     <Link href={`/signup?next=${encodeURIComponent(searchDestination())}`}
+                        onClick={() => track("join_click", { source: "member_search" })}
                         className="font-medium text-primary underline">{t.search.joinForRanking}</Link>
                 </>)}
             </p>}
