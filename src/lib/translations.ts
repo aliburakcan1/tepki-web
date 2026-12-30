@@ -92,6 +92,14 @@ export const translations = {
       title: 'Favori Videolarınız 💖',
       subtitle: 'Kaydettiğiniz tüm videolar tek bir yerde.',
       noFavorites: 'Henüz hiç video favorilemediniz.',
+      loginRequired: 'Giriş gerekli',
+      loginRequiredDescription: 'Videoları favorilerinize eklemek için giriş yapmalısınız.',
+      added: 'Favorilere eklendi',
+      addedDescription: '"{title}" favorilerinize eklendi.',
+      removed: 'Favorilerden çıkarıldı',
+      removedDescription: '"{title}" favorilerinizden çıkarıldı.',
+      errorTitle: 'Hata',
+      errorDescription: 'Favoriler güncellenemedi. Lütfen tekrar deneyin.',
     },
     // Video Detail Page
     videoDetail: {
@@ -293,6 +301,14 @@ export const translations = {
       title: 'Your Favorite Videos 💖',
       subtitle: 'All the videos you\'ve saved in one place.',
       noFavorites: 'You haven\'t favorited any videos yet.',
+      loginRequired: 'Login Required',
+      loginRequiredDescription: 'You need to be logged in to add videos to your favorites.',
+      added: 'Added to Favorites',
+      addedDescription: '"{title}" has been added to your favorites.',
+      removed: 'Removed from Favorites',
+      removedDescription: '"{title}" has been removed from your favorites.',
+      errorTitle: 'Error',
+      errorDescription: 'Failed to update favorites. Please try again.',
     },
     // Video Detail Page
     videoDetail: {

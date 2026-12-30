@@ -46,17 +46,19 @@ test('favorite round-trip persists across reloads', async ({ page }) => {
   const href = await page.locator('a[href^="/video/"]').first().getAttribute('href');
   // The detail page's own favorite button exposes aria-busy until Firestore favorites load
   const mainFav = page.locator('button[aria-busy="false"]').first();
-  const toast = (text: string) => expect(page.getByText(text).first()).toBeVisible({ timeout: 30_000 });
+  const toast = (text: RegExp) => expect(page.getByText(text).first()).toBeVisible({ timeout: 30_000 });
+  const added = /Added to Favorites|Favorilere eklendi/;
+  const removed = /Removed from Favorites|Favorilerden çıkarıldı/;
 
   await page.goto(href!);
   await expect(mainFav).toBeVisible({ timeout: 30_000 });
   if (removeFav.test((await mainFav.getAttribute('aria-label')) ?? '')) {
     await mainFav.click();
-    await toast('Removed from Favorites');
+    await toast(removed);
   }
   await expect(mainFav).toHaveAttribute('aria-label', addFav);
   await mainFav.click();
-  await toast('Added to Favorites');
+  await toast(added);
   await expect(mainFav).toHaveAttribute('aria-label', removeFav);
 
   await page.goto('/favorites');
@@ -67,7 +69,7 @@ test('favorite round-trip persists across reloads', async ({ page }) => {
   await page.goto(href!);
   await expect(mainFav).toHaveAttribute('aria-label', removeFav, { timeout: 30_000 });
   await mainFav.click();
-  await toast('Removed from Favorites');
+  await toast(removed);
   await page.goto('/favorites');
   await expect(page.getByText(/haven't favorited|Henüz hiç video favorilemediniz/)).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
