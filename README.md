@@ -4,6 +4,19 @@ This is a NextJS video discovery application.
 
 To get started, take a look at src/app/page.tsx.
 
+## Member search ranking
+
+When the server-side `MEMBER_SEARCH_RERANK_ENABLED=true` flag is set, signed-in
+Tepki members automatically get enhanced ranking for text searches sorted by
+relevance. Guests keep standard results and see a sign-up link beside the
+search box. Sign-up and login preserve the original search. Other sorts,
+filter-only browsing and similar videos are unchanged.
+
+Enable the matching flag on `tepki-svc` first, with its Cohere key and Firebase
+verification configured. Do not configure a Cohere key in the web app.
+The member route is uncached and forwards the user's Firebase ID token to the
+service for verification. Standard server-rendered search remains the fallback.
+
 ## Admin annotations
 
 The annotation workflow lives at `/annotate`. Only signed-in Firebase administrators

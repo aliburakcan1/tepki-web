@@ -46,7 +46,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 uid,
                 email,
                 nickname: displayName,
-                photoURL
+                photoURL,
+                isAnonymous: firebaseUser.isAnonymous
             };
             setUser(profileData);
             localStorage.setItem('tepki_user', JSON.stringify(profileData));
@@ -75,6 +76,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email: firebaseUser.email,
         nickname: nickname || firebaseUser.displayName,
         photoURL: firebaseUser.photoURL,
+        isAnonymous: firebaseUser.isAnonymous,
     };
     setUser(profileData);
     localStorage.setItem('tepki_user', JSON.stringify(profileData));

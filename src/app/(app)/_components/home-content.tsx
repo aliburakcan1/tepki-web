@@ -10,8 +10,8 @@ import { NavigationProvider, useNavigation } from "@/context/navigation-provider
 import { SearchFilterControls } from "./search-filters";
 import { hasSearchFilters, type SearchFilters } from "@/lib/search-filters";
 
-function HomeContentInner({ query, children, filters }: {
-    query: string; children: ReactNode; filters: SearchFilters | null;
+function HomeContentInner({ query, children, filters, memberRankingEnabled }: {
+    query: string; children: ReactNode; filters: SearchFilters | null; memberRankingEnabled: boolean;
 }) {
     const { t } = useLanguage();
     const { isPending } = useNavigation();
@@ -22,10 +22,9 @@ function HomeContentInner({ query, children, filters }: {
             <section className="text-center my-12 flex flex-col items-center gap-6">
                 <h1><Logo label={t.home.title} /><span className="sr-only"> — {t.home.heading}</span></h1>
                 <p className="text-muted-foreground max-w-2xl">{t.home.subtitle}</p>
-                <div className="flex w-full max-w-2xl flex-col items-end gap-2 sm:flex-row sm:items-center">
-                    <SearchHandler />
+                <SearchHandler memberRankingEnabled={memberRankingEnabled}>
                     <SearchFilterControls filters={filters} />
-                </div>
+                </SearchHandler>
             </section>
             
             <TagCloud />
@@ -51,12 +50,12 @@ function HomeContentInner({ query, children, filters }: {
     );
 }
 
-export function HomeContent({ query, children, filters = {} }: {
-    query: string; children: ReactNode; filters?: SearchFilters | null;
+export function HomeContent({ query, children, filters = {}, memberRankingEnabled }: {
+    query: string; children: ReactNode; filters?: SearchFilters | null; memberRankingEnabled: boolean;
 }) {
     return (
         <NavigationProvider>
-            <HomeContentInner query={query} filters={filters}>
+            <HomeContentInner query={query} filters={filters} memberRankingEnabled={memberRankingEnabled}>
                 {children}
             </HomeContentInner>
         </NavigationProvider>

@@ -25,6 +25,7 @@ export interface User {
   email: string | null;
   nickname: string | null;
   photoURL?: string | null;
+  isAnonymous?: boolean;
 }
 
 export interface Tag {

@@ -17,10 +17,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuth } from "@/context/auth-provider";
 import { useLanguage } from "@/context/language-provider";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { authDestination, AuthReturnLink } from "../return-link";
 
 export default function LoginPage() {
     const { logIn, signInWithGoogle } = useAuth();
@@ -30,12 +30,6 @@ export default function LoginPage() {
     const [isLoading, setIsLoading] = useState(false);
     // Block native (pre-hydration) submits, which would put credentials in the URL
     const hydrated = useHydrated();
-    const destination = () => {
-        const next = new URLSearchParams(window.location.search).get('next');
-        if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
-        const url = new URL(next, window.location.origin);
-        return url.origin === window.location.origin ? `${url.pathname}${url.search}` : '/';
-    };
 
     const formSchema = z.object({
         email: z.string().email({ message: t.login.invalidEmail }),
@@ -54,7 +48,7 @@ export default function LoginPage() {
         setIsLoading(true);
         try {
             await logIn(values.email, values.password);
-            router.push(destination());
+            router.push(authDestination());
         } catch (error) {
             toast({
                 title: t.login.loginFailed,
@@ -70,7 +64,7 @@ export default function LoginPage() {
         setIsLoading(true);
         try {
             await signInWithGoogle();
-            router.push(destination());
+            router.push(authDestination());
         } catch (error) {
              toast({
                 title: t.login.loginFailed,
@@ -124,9 +118,9 @@ export default function LoginPage() {
                 </Form>
                 <div className="mt-4 text-center text-sm">
                     {t.login.noAccount}{' '}
-                    <Link href="/signup" className="underline text-primary hover:decoration-2">
+                    <AuthReturnLink href="/signup">
                         {t.login.signUpLink}
-                    </Link>
+                    </AuthReturnLink>
                 </div>
                  <div className="relative my-4">
                   <div className="absolute inset-0 flex items-center">

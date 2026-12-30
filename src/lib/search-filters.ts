@@ -30,6 +30,12 @@ export function hasSearchFilters(filters: SearchFilters): boolean {
   return FILTER_FIELDS.some(field => Boolean(filters[field]?.length));
 }
 
+export function resetSearchPage(params: URLSearchParams): URLSearchParams {
+  params.delete('page');
+  params.delete('rank');
+  return params;
+}
+
 export function writeSearchFilters(params: URLSearchParams, filters: SearchFilters): URLSearchParams {
   if (Object.keys(filters).some(key => !FILTER_FIELDS.some(field => field === key))) {
     throw new InvalidSearchFilters('Unknown filter field');
@@ -42,7 +48,7 @@ export function writeSearchFilters(params: URLSearchParams, filters: SearchFilte
     next.delete(field);
     for (const value of filters[field] ?? []) next.append(field, value);
   }
-  next.delete('page');
+  resetSearchPage(next);
   readSearchFilters(next);
   return next;
 }
