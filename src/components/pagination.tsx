@@ -7,7 +7,9 @@ import { useLanguage } from "@/context/language-provider";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { useNavigation } from "@/context/navigation-provider";
 
-export function Pagination({ hasMore, currentPage }: { hasMore: boolean; currentPage: number }) {
+export function Pagination({ hasMore, currentPage, rankingSnapshot }: {
+    hasMore: boolean; currentPage: number; rankingSnapshot?: string;
+}) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -20,6 +22,8 @@ export function Pagination({ hasMore, currentPage }: { hasMore: boolean; current
         startTransition(() => {
             const params = new URLSearchParams(searchParams);
             params.set('page', newPage.toString());
+            if (rankingSnapshot) params.set('rank', rankingSnapshot);
+            else params.delete('rank');
             router.push(`${pathname}?${params.toString()}`);
         });
         

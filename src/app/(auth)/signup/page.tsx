@@ -17,10 +17,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuth } from "@/context/auth-provider";
 import { useLanguage } from "@/context/language-provider";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { authDestination, AuthReturnLink } from "../return-link";
 
 export default function SignupPage() {
     const { signUp } = useAuth();
@@ -50,7 +50,7 @@ export default function SignupPage() {
         setIsLoading(true);
         try {
             await signUp(values.email, values.password, values.nickname);
-            router.push('/');
+            router.push(authDestination());
         } catch (error) {
              toast({
                 title: t.signup.signupFailed,
@@ -117,9 +117,9 @@ export default function SignupPage() {
                 </Form>
                 <div className="mt-4 text-center text-sm">
                     {t.signup.haveAccount}{' '}
-                    <Link href="/login" className="underline text-primary hover:decoration-2">
+                    <AuthReturnLink href="/login">
                         {t.signup.loginLink}
-                    </Link>
+                    </AuthReturnLink>
                 </div>
             </CardContent>
         </Card>

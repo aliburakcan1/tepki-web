@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import { parseSearchSort, type SearchSort } from "@/lib/search-sort";
 import { InvalidSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from "@/lib/search-filters";
 import { FilteredEmptyState } from "./_components/search-filters";
+import { MemberSearchResults } from "./_components/member-search-results";
 
 export const revalidate = 60; // Revalidate every 60 seconds
 
@@ -136,17 +137,18 @@ export default async function HomePage({ searchParams }: {
     const query = urlParams.get('query') || '';
     const page = Number(urlParams.get('page')) || 1;
     const sort = parseSearchSort(urlParams.get('sort') ?? undefined);
+    const memberRankingEnabled = process.env.MEMBER_SEARCH_RERANK_ENABLED === "true";
     let filters: SearchFilters;
     try {
         filters = readSearchFilters(urlParams);
     } catch (error) {
         if (!(error instanceof InvalidSearchFilters)) throw error;
-        return <HomeContent query={query} filters={null}>{null}</HomeContent>;
+        return <HomeContent query={query} filters={null} memberRankingEnabled={memberRankingEnabled}>{null}</HomeContent>;
     }
     const filterKey = writeSearchFilters(new URLSearchParams(), filters).toString();
     if (!query && !filterKey) {
         return (
-            <HomeContent query={query} filters={filters}>
+            <HomeContent query={query} filters={filters} memberRankingEnabled={memberRankingEnabled}>
                 <Suspense key={page} fallback={<VideoGrid isLoading={true} videos={[]} />}>
                     <TrendingSlot page={page} />
                 </Suspense>
@@ -154,8 +156,11 @@ export default async function HomePage({ searchParams }: {
         );
     }
 
-    return (
-        <HomeContent query={query} filters={filters}>
+    const rank = urlParams.get("rank");
+    const snapshot = rank && /^[a-f0-9]{32}$/.test(rank) ? rank : null;
+    const eligible = memberRankingEnabled && sort === "relevance" && query.trim()
+        && [...query].length <= 500 && Number.isSafeInteger(page) && (page === 1 || (page > 1 && snapshot));
+    const standardResults = <>
             <Suspense fallback={null}>
                 <StreamingSearchFallbackNotice query={query} page={page} sort={sort} filterKey={filterKey} />
             </Suspense>
@@ -169,6 +174,13 @@ export default async function HomePage({ searchParams }: {
             <Suspense fallback={null}>
                 <StreamingPagination query={query} page={page} sort={sort} filterKey={filterKey} />
             </Suspense>
+    </>;
+    return (
+        <HomeContent query={query} filters={filters} memberRankingEnabled={memberRankingEnabled}>
+            {eligible ?
+                <MemberSearchResults query={query} page={page} filterKey={filterKey} snapshot={snapshot}>
+                    {standardResults}
+                </MemberSearchResults> : standardResults}
         </HomeContent>
     );
 }

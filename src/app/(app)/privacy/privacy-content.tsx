@@ -37,6 +37,13 @@ const notice = {
         ],
       },
       {
+        title: "Üyelere özel arama sıralaması",
+        paragraphs: [
+          "Gelişmiş sıralama açıkken, giriş yapmış üyelerin alaka düzeyine göre yaptığı metin aramalarında arama metni ile aday videoların yayımlanmış başlık ve özetleri, sonuçları yeniden sıralaması için Cohere'e gönderilir. Hesap kimliğiniz, e-posta adresiniz ve oturum belirteciniz Cohere'e gönderilmez. Arama metnine yazdığınız bilgiler olduğu gibi iletilir.",
+          "Sayfalar arasında sıralamayı korumak için sonuç sırası, hesap ve aramayla ilişkili olarak servis veritabanında on dakikalığına saklanır. Kullanım sınırlarını uygulamak için hesap kimliği ve istek zamanı da kaydedilir; önceki aylara ait kayıtlar sonraki isteklerde silinir.",
+        ],
+      },
+      {
         title: "Tercihleriniz",
         paragraphs: [
           "Tarayıcınızın ayarlarından çerezleri ve yerel veya oturum depolamasını silebilir ya da engelleyebilirsiniz. Bu işlem oturumunuzu, dil tercihinizi ve bazı özellikleri etkileyebilir. Bu sayfa bir bilgilendirme bildirimi sunar; uygulamada ayrıca bir çerez onayı seçimi bulunmaz.",
@@ -76,6 +83,13 @@ const notice = {
         paragraphs: [
           "Google Firebase provides authentication and favorites, and New Relic provides service logging and monitoring. X's embed script may load when a card with an X preview approaches the viewport or an administrative preview is opened; X may process connection data and cookies under its own policies. Hosting and network providers may also process connection data.",
           "The exact retention period for account, favorite and contribution data and for event and service logs has not yet been verified; it depends on infrastructure and provider settings. We will update this notice when the period is confirmed.",
+        ],
+      },
+      {
+        title: "Member search ranking",
+        paragraphs: [
+          "When enhanced ranking is on, text searches sorted by relevance by signed-in members send the search text and the published titles and summaries of candidate videos to Cohere so it can reorder the results. Your account ID, email address and sign-in token are not sent to Cohere. Anything you type into the search box is forwarded as written.",
+          "To keep the order stable across pages, the result order is stored in the service database for ten minutes, linked to your account and search. To apply usage limits, your account ID and the request time are also recorded; records from earlier months are removed on later requests.",
         ],
       },
       {
