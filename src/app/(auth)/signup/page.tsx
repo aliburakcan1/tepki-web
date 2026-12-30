@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { authFailure, track } from "@/lib/analytics";
 import { authDestination, AuthReturnLink } from "../return-link";
 
 export default function SignupPage() {
@@ -49,9 +50,11 @@ export default function SignupPage() {
     async function onSubmit(values: z.infer<typeof formSchema>) {
         setIsLoading(true);
         try {
+            track('auth_submit', { props: { form: 'signup', method: 'email' } });
             await signUp(values.email, values.password, values.nickname);
             router.push(authDestination());
         } catch (error) {
+             track('auth_failed', { props: { form: 'signup', method: 'email', code: authFailure(error) } });
              toast({
                 title: t.signup.signupFailed,
                 description: t.signup.signupFailedDesc,

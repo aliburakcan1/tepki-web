@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { ToastAction } from '@/components/ui/toast';
 import { useLanguage } from '@/context/language-provider';
+import { track } from '@/lib/analytics';
 import { useActivityLogger } from '@/hooks/use-activity-logger';
 import { useToast } from '@/hooks/use-toast';
 import type { ClickEventMetadata, Video } from '@/lib/types';
@@ -20,8 +21,10 @@ export function useVideoActions(video: Video, metadata: Pick<ClickEventMetadata,
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(url);
+      track('share_result', { tweet_id: video.tweet_id, props: { ok: true } });
       toast({ title: t.videoCard.linkCopied, description: t.videoCard.linkCopiedDesc });
     } catch {
+      track('share_result', { tweet_id: video.tweet_id, props: { ok: false } });
       toast({
         variant: 'destructive',
         duration: Infinity,
@@ -66,9 +69,14 @@ export function useVideoActions(video: Video, metadata: Pick<ClickEventMetadata,
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 
+      track('download_result', { tweet_id: video.tweet_id, props: { ok: true } });
       pending.dismiss();
       toast({ title: t.videoCard.downloadReady, description: t.videoCard.downloadReadyDesc });
-    } catch {
+    } catch (error) {
+      track('download_result', {
+        tweet_id: video.tweet_id,
+        props: { ok: false, reason: error instanceof Error ? error.message : 'unknown' },
+      });
       pending.dismiss();
       toast({
         variant: 'destructive',

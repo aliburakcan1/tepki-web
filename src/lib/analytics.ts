@@ -73,7 +73,7 @@ export function track(action: string, fields: TrackFields = {}): void {
       utm_medium: rest.utm_medium?.slice(0, 128),
       utm_campaign: rest.utm_campaign?.slice(0, 128),
       position: typeof rest.position === 'number' && rest.position >= 0 ? Math.min(Math.floor(rest.position), 10000) : undefined,
-      props: cleanProps(props),
+      props: cleanProps({ ...props, ui_language: window.localStorage?.getItem('language') || 'tr' }),
     };
     const body = JSON.stringify(payload);
     if (navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: 'application/json' }))) return;
@@ -82,6 +82,56 @@ export function track(action: string, fields: TrackFields = {}): void {
   } catch {
     // Analytics must never break the page.
   }
+}
+
+// Which videos were actually seen. Batched per list to keep the event volume low; ids are
+// comma-joined and chunked because a property value holds at most 255 characters.
+const IMPRESSION_CHUNK = 12;
+let impressionView = '';
+const seen = new Set<string>();
+let queued: { tweetId: string; position?: number; searchId?: string }[] = [];
+let impressionTimer: ReturnType<typeof setTimeout> | undefined;
+
+function flushImpressions() {
+  clearTimeout(impressionTimer);
+  impressionTimer = undefined;
+  const items = queued;
+  queued = [];
+  for (const searchId of new Set(items.map(item => item.searchId))) {
+    const group = items.filter(item => item.searchId === searchId);
+    for (let start = 0; start < group.length; start += IMPRESSION_CHUNK) {
+      const chunk = group.slice(start, start + IMPRESSION_CHUNK);
+      track('impression', {
+        search_id: searchId,
+        query: currentQuery(),
+        props: {
+          tweet_ids: chunk.map(item => item.tweetId).join(','),
+          positions: chunk.map(item => item.position ?? -1).join(','),
+          count: chunk.length,
+        },
+      });
+    }
+  }
+}
+
+export function trackImpression(tweetId: string, position?: number, searchId?: string): void {
+  const view = window.location.pathname + window.location.search;
+  if (view !== impressionView) {
+    // Send what the previous view queued before the page fields change further.
+    flushImpressions();
+    impressionView = view;
+    seen.clear();
+  }
+  if (seen.has(tweetId)) return;
+  seen.add(tweetId);
+  queued.push({ tweetId, position, searchId });
+  impressionTimer ??= setTimeout(flushImpressions, 1000);
+}
+
+// Firebase error codes (auth/...) say why sign-in failed without carrying the typed values.
+export function authFailure(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : 'unknown';
 }
 
 function writeCookie(name: string, value: string | null, days: number) {

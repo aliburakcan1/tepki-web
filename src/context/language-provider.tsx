@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useSyncExternalStore, ReactNode } from 'react';
 import { translations, Language } from '@/lib/translations';
+import { track } from '@/lib/analytics';
 
 type TranslationObject = typeof translations['tr'];
 
@@ -39,6 +40,7 @@ function getServerSnapshot(): Language {
 
 function setLanguage(lang: Language) {
   localStorage.setItem(STORAGE_KEY, lang);
+  track('language_change', { props: { language: lang } });
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 

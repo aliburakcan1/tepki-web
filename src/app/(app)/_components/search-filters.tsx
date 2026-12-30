@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SectionError } from '@/components/section-error';
+import { track } from '@/lib/analytics';
 import { useLanguage } from '@/context/language-provider';
 import { useNavigation } from '@/context/navigation-provider';
 import { FILTER_FIELDS, writeSearchFilters, type FilterField, type FilterVocabulary, type SearchFilters } from '@/lib/search-filters';
@@ -18,6 +19,7 @@ export function ClearSearchFiltersButton() {
   const { t } = useLanguage();
   const { isPending, startTransition } = useNavigation();
   return <Button variant="outline" disabled={isPending} onClick={() => {
+    track('filter_clear');
     const next = writeSearchFilters(new URLSearchParams(params.toString()), {});
     startTransition(() => router.push(`/?${next}`));
   }}>{t.filters.clear}</Button>;
@@ -49,6 +51,7 @@ function FilterPicker({ field, selected, add, remove }: {
     let cancelled = false;
     const timer = setTimeout(() => {
       getFilterVocabularyAction(field, input).then(data => {
+        if (!cancelled && data && !data.items.length) track('filter_no_suggestion', { query: input.trim(), props: { field } });
         if (!cancelled) setResult({ key, data });
       }).catch((error: unknown) => {
         console.error('Filter vocabulary unavailable', field, error instanceof Error ? error.name : 'unknown');
@@ -59,6 +62,7 @@ function FilterPicker({ field, selected, add, remove }: {
   }, [field, input, key, expanded, ready]);
 
   const choose = (value: string) => {
+    track('filter_add', { props: { field, value } });
     add(value);
     setInput('');
     setActiveIndex(-1);
@@ -106,7 +110,7 @@ function FilterPicker({ field, selected, add, remove }: {
     </div>}
     <div className="mt-2 flex flex-wrap gap-2">
       {selected.map(value => <Button key={value} size="sm" variant="secondary"
-        aria-label={`${t.filters.remove}: ${value}`} onClick={() => remove(value)}>
+        aria-label={`${t.filters.remove}: ${value}`} onClick={() => { track('filter_remove', { props: { field, value } }); remove(value); }}>
         {value} <X aria-hidden="true" className="ml-1 h-3 w-3" />
       </Button>)}
     </div>

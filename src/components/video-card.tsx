@@ -22,12 +22,13 @@ import {
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { CATEGORY_EMOJIS } from "@/lib/constants";
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useEffect, useState, useRef } from "react";
 import { getVideoDetailsAction } from "@/app/actions";
 import { useActivityLogger } from "@/hooks/use-activity-logger";
 import { SectionError } from "@/components/section-error";
 import { FILTER_FIELDS, filterHref } from "@/lib/search-filters";
 import { SoundStickerButton } from "./sound-sticker-button";
+import { trackImpression } from "@/lib/analytics";
 
 
 export function VideoCard({ video, position, searchId }: { video: Video, position?: number, searchId?: string }) {
@@ -55,6 +56,19 @@ export function VideoCard({ video, position, searchId }: { video: Video, positio
         });
         await loadDetails();
     }
+
+    const cardRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const card = cardRef.current;
+        if (!card || !("IntersectionObserver" in window)) return;
+        const observer = new IntersectionObserver(entries => {
+            if (!entries.some(entry => entry.isIntersecting)) return;
+            observer.disconnect();
+            trackImpression(video.tweet_id, position, searchId);
+        }, { threshold: 0.5 });
+        observer.observe(card);
+        return () => observer.disconnect();
+    }, [video.tweet_id, position, searchId]);
 
     const displayVideo = fullVideoDetails || video;
 
@@ -92,7 +106,7 @@ export function VideoCard({ video, position, searchId }: { video: Video, positio
     };
 
     return (
-        <Card className="w-full overflow-hidden flex flex-col transition-all duration-300 hover:shadow-lg hover:border-primary/50">
+        <Card ref={cardRef} className="w-full overflow-hidden flex flex-col transition-all duration-300 hover:shadow-lg hover:border-primary/50">
             <CardContent className="p-0">
                 <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} source="video_card" position={position} searchId={searchId} />
             </CardContent>
