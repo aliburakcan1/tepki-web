@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { ClickEventMetadata, Video } from '@/lib/types';
 import { createVideoSlug } from '@/lib/utils';
 
-export function useVideoActions(video: Video, metadata: Pick<ClickEventMetadata, 'source' | 'position'>) {
+export function useVideoActions(video: Video, metadata: Pick<ClickEventMetadata, 'source' | 'position' | 'search_id'>) {
   const { t } = useLanguage();
   const { toast } = useToast();
   const { logClick } = useActivityLogger();

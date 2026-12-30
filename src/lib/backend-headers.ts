@@ -1,10 +1,22 @@
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
+import { ANALYTICS_HEADERS } from './analytics-identity';
 
 export function backendHeaders(incoming: Headers): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const sessionId = incoming.get('x-session-id');
-  if (sessionId) headers['X-Session-Id'] = sessionId;
+  // Analytics identity resolved by src/proxy.ts (spoofed incoming copies are stripped there).
+  const analytics = [
+    [ANALYTICS_HEADERS.visitor, 'X-Visitor-Id'],
+    [ANALYTICS_HEADERS.session, 'X-Session-Id'],
+    [ANALYTICS_HEADERS.user, 'X-User-Id'],
+    [ANALYTICS_HEADERS.bot, 'X-Is-Bot'],
+    [ANALYTICS_HEADERS.internal, 'X-Is-Internal'],
+    [ANALYTICS_HEADERS.consent, 'X-Analytics-Consent'],
+  ] as const;
+  for (const [source, target] of analytics) {
+    const value = incoming.get(source);
+    if (value) headers[target] = value;
+  }
 
   // The trusted ingress must append/replace this chain; the backend trusts only configured peers.
   const forwardedFor = incoming.get('x-forwarded-for');

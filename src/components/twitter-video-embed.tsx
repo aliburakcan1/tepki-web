@@ -3,15 +3,19 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/context/language-provider";
 import { renderVideo } from "@/lib/twitter-widgets";
+import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "./ui/skeleton";
 
 interface TwitterVideoEmbedProps {
   tweetId: string;
   title: string;
+  source?: string;
+  position?: number;
+  searchId?: string;
 }
 
-function TwitterVideoEmbed({ tweetId, title }: TwitterVideoEmbedProps) {
+function TwitterVideoEmbed({ tweetId, title, source, position, searchId }: TwitterVideoEmbedProps) {
   const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const embedRef = useRef<HTMLDivElement>(null);
@@ -56,6 +60,20 @@ function TwitterVideoEmbed({ tweetId, title }: TwitterVideoEmbedProps) {
       host.remove();
     };
   }, [shouldLoad, tweetId]);
+
+  // The X player is a cross-origin iframe; focus moving into it is the only play signal we get.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const onBlur = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLIFrameElement && containerRef.current?.contains(active)) {
+        window.removeEventListener("blur", onBlur);
+        track("video_play", { tweet_id: tweetId, source, position, search_id: searchId });
+      }
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [status, tweetId, source, position, searchId]);
 
   return (
     <div ref={containerRef} data-x-embed={tweetId} className={status === "ready" ? "relative w-full" : "relative min-h-[320px] w-full"}>

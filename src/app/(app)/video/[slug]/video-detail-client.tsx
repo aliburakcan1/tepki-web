@@ -104,7 +104,7 @@ export function VideoDetailClient({ video, similarVideos }: VideoDetailClientPro
                 {/* Video Player */}
                 <Card className="overflow-hidden">
                     <CardContent className="p-0">
-                        <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} />
+                        <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} source="video_detail" />
                     </CardContent>
                     <CardFooter className="p-4 flex justify-between items-center">
                         <div className="flex gap-1">

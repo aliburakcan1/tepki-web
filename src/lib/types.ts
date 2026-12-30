@@ -41,6 +41,7 @@ export interface VideoResponse {
   search_backend?: 'qdrant' | 'mongodb';
   fallback_used?: boolean;
   candidate_limit?: number | null;
+  search_id?: string;
 }
 
 export interface LatestVideoResponse {
@@ -66,6 +67,7 @@ export interface SearchVideoResult {
   search_backend?: 'qdrant' | 'mongodb';
   fallback_used: boolean;
   candidate_limit?: number | null;
+  search_id?: string;
 }
 
 export interface SuggestionResponse {
@@ -84,17 +86,8 @@ export interface VideoDetailResponse extends Video {
 export interface ClickEventMetadata {
   position?: number;
   source?: string;
+  search_id?: string;
   [key: string]: any;
-}
-
-export interface ClickEventPayload {
-  event_type: string;
-  tweet_id?: string;
-  session_id: string;
-  page: string;
-  query?: string;
-  metadata?: ClickEventMetadata;
-  timestamp?: string;
 }
 
 export type ClickEventType = 

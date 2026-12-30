@@ -10,7 +10,7 @@ async function failNext(
   status: number | 'timeout',
   body?: object,
 ) {
-  await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL }]);
+  await context.addCookies([{ name: 'tepki_sid', value: session, url: baseURL }]);
   const port = process.env.E2E_CATALOG_PORT || '8127';
   const response = await request.post(`http://127.0.0.1:${port}/__fixture__/fail-next`, {
     data: { session, endpoint, status, body },

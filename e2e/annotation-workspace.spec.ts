@@ -44,7 +44,7 @@ async function prepare(page: Page) {
   await page.route('https://securetoken.googleapis.com/**', route => route.fulfill({
     json: { access_token: token, id_token: token, refresh_token: 'synthetic-refresh-token', expires_in: '3600', user_id: 'controlled-annotation-admin' },
   }));
-  await page.route('**/api/log/click', route => route.fulfill({ json: { success: true } }));
+  await page.route('**/api/log/event', route => route.fulfill({ status: 204 }));
   await page.route('https://firestore.googleapis.com/**', route => route.abort());
   await page.route('https://platform.twitter.com/widgets.js', route => route.fulfill({
     contentType: 'application/javascript',

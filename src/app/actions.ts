@@ -8,9 +8,7 @@ import {
   getRandomVideo,
   getTags,
   getFilterVocabulary,
-  logClick
 } from '@/lib/api-server';
-import type { ClickEventPayload } from '@/lib/types';
 import type { FilterField } from '@/lib/search-filters';
 
 export async function getFilterVocabularyAction(field: FilterField, query: string = '') {
@@ -35,10 +33,6 @@ export async function getDownloadLinkAction(tweetId: string) {
 
 export async function getTagsAction() {
   return await getTags();
-}
-
-export async function logClickAction(payload: ClickEventPayload) {
-  return await logClick(payload);
 }
 
 export async function getRandomVideoAction(excludeIds: string[] = []) {

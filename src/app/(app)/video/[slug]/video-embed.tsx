@@ -33,7 +33,7 @@ export function VideoEmbed({ video }: VideoEmbedProps) {
     return (
         <Card className="overflow-hidden">
             <CardContent className="p-0">
-                <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} />
+                <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} source="video_detail" />
             </CardContent>
             <CardFooter className="p-4 flex flex-wrap gap-y-2 justify-between items-center">
                 <SoundStickerButton video={video} />

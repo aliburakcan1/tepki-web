@@ -58,47 +58,35 @@ test.describe('public pages', () => {
     await expect(page.getByText('Discover a universe of content 🪐', { exact: false })).not.toContainText('🪐.');
   });
 
-  test('anonymous visitor ID persists for 30 days across reloads', async ({ page, context }) => {
+  test('anonymous visitor ID persists for a year and the session slides on each visit', async ({ page, context }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
-    const cookieByName = async () => (await context.cookies()).find(cookie => cookie.name === 'tepki_user_id');
+    const cookie = async (name: string) => (await context.cookies()).find(item => item.name === name);
+    const now = Date.now() / 1000;
 
-    await page.goto('/');
-    await page.waitForFunction(() => document.cookie.split(';').some(value => value.trim().startsWith('tepki_user_id=')));
-    const first = await cookieByName();
-    expect(first).toBeDefined();
-    expect(first!.expires).toBeGreaterThan(Date.now() / 1000 + 29 * 24 * 60 * 60);
-    expect(first!.expires).toBeLessThan(Date.now() / 1000 + 31 * 24 * 60 * 60);
+    const response = await page.goto('/privacy');
+    // A shared cache must never store a response that carries one visitor's ids.
+    expect(response!.headers()['cache-control']).toContain('private');
+    const visitor = await cookie('tepki_vid');
+    const session = await cookie('tepki_sid');
+    expect(visitor?.httpOnly).toBe(true);
+    expect(visitor!.expires).toBeGreaterThan(now + 364 * 24 * 60 * 60);
+    expect(session!.expires).toBeLessThan(now + 31 * 60);
 
+    await page.waitForTimeout(1_100);
     await page.reload();
-    await page.waitForFunction(
-      id => document.cookie.split(';').some(value => value.trim() === `tepki_user_id=${id}`),
-      first!.value,
-    );
-    const returned = await cookieByName();
-    expect(returned!.value).toBe(first!.value);
+    expect((await cookie('tepki_vid'))!.value).toBe(visitor!.value);
+    const renewed = await cookie('tepki_sid');
+    expect(renewed!.value).toBe(session!.value);
+    expect(renewed!.expires).toBeGreaterThan(session!.expires);
   });
 
-  test('anonymous visitor cookie expiry rolls forward after a five-day return', async ({ page, context }) => {
-    test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
-    test.skip(test.info().project.name !== 'chromium', 'Clock fast-forward is validated in Chromium');
-    const cookieByName = async () => (await context.cookies()).find(cookie => cookie.name === 'tepki_user_id');
-
-    await page.clock.install();
-    await page.goto('/');
-    await page.waitForFunction(() => document.cookie.split(';').some(value => value.trim().startsWith('tepki_user_id=')));
-    const first = await cookieByName();
-    expect(first).toBeDefined();
-    await page.clock.fastForward(5 * 24 * 60 * 60 * 1000);
-    await page.reload();
-    await page.waitForFunction(
-      id => document.cookie.split(';').some(value => value.trim() === `tepki_user_id=${id}`),
-      first!.value,
-    );
-    await expect.poll(async () => (await cookieByName())?.expires ?? 0).toBeGreaterThan(
-      first!.expires + 4 * 24 * 60 * 60,
-    );
-    const returned = await cookieByName();
-    expect(returned!.value).toBe(first!.value);
+  test('the legacy anonymous cookie becomes the visitor ID and is removed', async ({ page, context, baseURL }) => {
+    const legacy = '00000000-0000-4000-8000-000000000005';
+    await context.addCookies([{ name: 'tepki_user_id', value: legacy, url: baseURL! }]);
+    await page.goto('/privacy');
+    const cookies = await context.cookies();
+    expect(cookies.find(item => item.name === 'tepki_vid')?.value).toBe(legacy);
+    expect(cookies.some(item => item.name === 'tepki_user_id')).toBe(false);
   });
 
   test('home navigation stays inside the viewport and tag text is compact', async ({ page }) => {
@@ -192,7 +180,7 @@ test.describe('public pages', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Gizlilik ve çerez bildirimi' })).toBeVisible();
     const notice = page.locator('article');
     await expect(notice).toContainText('tepki_user_id');
-    await expect(notice).toContainText('30 gün');
+    await expect(notice).toContainText('30 dakika');
     await expect(notice).toContainText('365 gün');
     await expect(notice).toContainText('Arama metni ham olarak gönderilir');
     await expect(notice).toContainText('IP adresi');
@@ -413,7 +401,7 @@ test.describe('public pages', () => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
     const session = `home-retry-${info.project.name}`;
     const fixture = `http://127.0.0.1:${process.env.E2E_CATALOG_PORT || '8127'}`;
-    await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL! }]);
+    await context.addCookies([{ name: 'tepki_sid', value: session, url: baseURL! }]);
     expect((await request.post(`${fixture}/__fixture__/fail-next`, {
       data: { session, endpoint: '/api/new_videos', status: 503 },
     })).ok()).toBe(true);
@@ -564,14 +552,12 @@ test.describe('public pages', () => {
 
   test('video download and click logging still work', async ({ page }) => {
     test.skip(process.env.E2E_CONTROLLED_CATALOG !== '1', 'Requires the synthetic catalog');
-    const events: Array<{ event_type?: string; tweet_id?: string }> = [];
-    await page.context().addCookies([{
-      name: 'tepki_user_id', value: '00000000-0000-4000-8000-000000000005',
-      url: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
-    }]);
-    await page.route('**/api/log/click', route => {
+    const events: Array<{ action?: string; tweet_id?: string }> = [];
+    // Beacon bodies are not readable from route handlers; exercise the fetch fallback.
+    await page.addInitScript(() => { navigator.sendBeacon = () => false; });
+    await page.route('**/api/log/event', route => {
       events.push(route.request().postDataJSON());
-      return route.fulfill({ json: { success: true } });
+      return route.fulfill({ status: 204 });
     });
     await page.goto('/video/fixture-video-25');
     const [download] = await Promise.all([
@@ -583,7 +569,7 @@ test.describe('public pages', () => {
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));
     expect(Buffer.concat(chunks).toString()).toBe('synthetic video data');
-    await expect.poll(() => events.some(event => event.event_type === 'download_click'
+    await expect.poll(() => events.some(event => event.action === 'download'
       && event.tweet_id === '1900000000000000025')).toBe(true);
   });
 
