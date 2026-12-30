@@ -2,104 +2,58 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { getCookie, setCookie } from '@/lib/utils';
-import { logClickAction } from '@/app/actions';
 import { useAuth } from '@/context/auth-provider';
+import { syncAnalyticsIdentity, track, type TrackFields } from '@/lib/analytics';
 import { claimFirstPageViewAttribution, getTrafficAttribution } from '@/lib/traffic-attribution';
-
-const USER_ID_COOKIE = 'tepki_user_id';
-const ANONYMOUS_USER_ID_COOKIE_DAYS = 30;
 
 export function ActivityTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user, loading } = useAuth();
-  const lastAuthenticatedUserRef = useRef<string | null>(null);
+  const { user, loading, isAdmin } = useAuth();
   const attributionCapturedRef = useRef(false);
+  const lastViewRef = useRef<string | null>(null);
 
   useEffect(() => {
-    // Wait for auth to resolve so a logged-in user's session cookie isn't rotated as anonymous
+    if (!loading) syncAnalyticsIdentity(user?.uid ?? null, isAdmin);
+  }, [user, loading, isAdmin]);
+
+  useEffect(() => {
+    // Wait for auth so the page view carries the signed-in user's id.
     if (loading) return;
-    const currentUserId = user?.uid ?? null;
-    const previousUserId = lastAuthenticatedUserRef.current;
-    let sessionId = getCookie(USER_ID_COOKIE);
+    const query = searchParams.get('q') || searchParams.get('query') || undefined;
 
-    if (currentUserId) {
-      if (sessionId !== currentUserId) {
-        try {
-          setCookie(USER_ID_COOKIE, currentUserId, 365);
-          sessionId = currentUserId;
-        } catch (error) {
-          return;
-        }
-      }
-    } else {
-      const shouldRotate = !sessionId || (previousUserId !== null && sessionId === previousUserId);
-      try {
-        if (shouldRotate) {
-          sessionId = crypto.randomUUID();
-        }
-        if (sessionId) {
-          setCookie(USER_ID_COOKIE, sessionId, ANONYMOUS_USER_ID_COOKIE_DAYS);
-        }
-      } catch (error) {
-        return;
-      }
-    }
+    const view = `${pathname}?${searchParams}`;
 
-    if (!sessionId) {
-      return;
-    }
-
-    lastAuthenticatedUserRef.current = currentUserId;
-
-    // Log the page view after the page has fully loaded and browser is idle
-    const scheduleLogging = () => {
-      let metadata: Record<string, string> | undefined;
+    const logPageView = () => {
+      // `loading` flips on every Firebase token refresh; that is not a new page view.
+      if (lastViewRef.current === view) return;
+      lastViewRef.current = view;
+      const fields: TrackFields = { query };
       if (!attributionCapturedRef.current) {
         attributionCapturedRef.current = true;
         if (claimFirstPageViewAttribution()) {
-          const attribution = getTrafficAttribution(document.referrer, window.location.search);
-          if (Object.keys(attribution).length > 0) metadata = attribution;
+          const { referrer, ...utm } = getTrafficAttribution(document.referrer, window.location.search);
+          Object.assign(fields, utm, referrer ? { referrer_host: referrer } : {});
         }
       }
-      logClickAction({
-        event_type: 'page_view',
-        session_id: sessionId,
-        page: pathname,
-        query: searchParams.get('q') || searchParams.get('query') || undefined,
-        metadata,
-        timestamp: new Date().toISOString(),
-      });
+      track('page_view', fields);
     };
 
-    // Wait for page to be fully loaded, then log when browser is idle
-    if (typeof window !== 'undefined') {
-      if (document.readyState === 'complete') {
-        // Page already loaded, schedule for idle time
-        const idleCallbackId = 'requestIdleCallback' in window
-          ? requestIdleCallback(scheduleLogging)
-          : setTimeout(scheduleLogging, 100);
-        
-        return () => {
-          if (typeof idleCallbackId === 'number') {
-            'cancelIdleCallback' in window
-              ? cancelIdleCallback(idleCallbackId)
-              : clearTimeout(idleCallbackId);
-          }
-        };
-      } else {
-        // Wait for page to fully load
-        const handleLoad = () => {
-          const idleCallbackId = 'requestIdleCallback' in window
-            ? requestIdleCallback(scheduleLogging)
-            : setTimeout(scheduleLogging, 100);
-        };
-        window.addEventListener('load', handleLoad);
-        return () => window.removeEventListener('load', handleLoad);
-      }
-    }
-  }, [pathname, searchParams, user, loading]);
+    // Log once the page has loaded and the browser is idle.
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if ('requestIdleCallback' in window) idleId = requestIdleCallback(logPageView);
+      else timeoutId = setTimeout(logPageView, 100);
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+    return () => {
+      window.removeEventListener('load', schedule);
+      if (idleId !== undefined) cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    };
+  }, [pathname, searchParams, loading]);
 
   return null;
 }

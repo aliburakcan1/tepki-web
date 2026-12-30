@@ -3,15 +3,14 @@
 
 import { cache } from 'react';
 import { randomUUID } from 'node:crypto';
-import { cookies, headers as requestHeaders } from 'next/headers';
+import { headers as requestHeaders } from 'next/headers';
 import { videoLabels } from './video-labels';
 import type { SearchSort } from './search-sort';
 import { backendHeaders } from './backend-headers';
 import { FILTER_FIELDS, type FilterField, type FilterVocabulary, type SearchFilters } from './search-filters';
-import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse, ClickEventPayload } from './types';
+import type { Video, Tag, VideoResponse, LatestVideoResponse, SearchVideoResult, SimilarVideoResult, SuggestionResponse, VideoDetailResponse } from './types';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
-const USER_ID_COOKIE = 'tepki_user_id';
 const SECTION_REQUEST_TIMEOUT_MS = 10_000;
 
 // Shared HTTP agent for connection reuse
@@ -47,15 +46,6 @@ async function requestBackend(endpoint: string, options: BackendFetchOptions = {
   const cacheable = fetchOpts.cache !== 'no-store'
     && (fetchOpts.method === 'GET' || !fetchOpts.method || skipSession);
   if (!cacheable) headers.set('X-Correlation-Id', correlationId);
-
-  // Only read cookies if we need session ID (this makes the request dynamic)
-  if (!skipSession) {
-    const cookieStore = await cookies();
-    const sessionId = cookieStore.get(USER_ID_COOKIE)?.value;
-    if (sessionId) {
-      headers.set('X-Session-Id', sessionId);
-    }
-  }
 
   try {
     const url = `${API_BASE_URL}${endpoint}`;
@@ -131,6 +121,7 @@ export const searchVideos = async (query: string, page: number = 1, limit: numbe
     search_backend: response.search_backend,
     fallback_used: response.fallback_used === true,
     candidate_limit: response.candidate_limit,
+    search_id: typeof response.search_id === 'string' ? response.search_id : undefined,
   };
 };
 
@@ -416,20 +407,4 @@ export const getDownloadLink = async (tweetId: string): Promise<string | null> =
     body: JSON.stringify({ tweet_id: tweetId })
   });
   return response?.download_link || null;
-}
-
-export const logClick = async (payload: ClickEventPayload): Promise<{ success: boolean }> => {
-  const clientUserAgent = (await requestHeaders()).get('user-agent')?.slice(0, 512);
-  // Fire and forget - don't await the response to avoid blocking page rendering
-  // The fetch will complete in the background
-  fetchFromBackend('/log/click', {
-    method: 'POST',
-    headers: clientUserAgent ? { 'X-Client-User-Agent': clientUserAgent } : undefined,
-    body: JSON.stringify(payload),
-  }).catch(() => {
-    // Silently fail
-  });
-
-  // Return immediately without waiting
-  return { success: true };
 }

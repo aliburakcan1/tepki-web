@@ -84,35 +84,120 @@ test("click log proxy forwards the browser user agent only in its service header
   }
 });
 
-test("server-side click logging forwards the incoming browser user agent", async () => {
+test("event proxy forwards analytics identity and never fails the client", async () => {
   const previousFetch = global.fetch;
   const previousApiBase = process.env.API_BASE_URL;
   const calls = [];
   process.env.API_BASE_URL = "https://service.example";
   global.fetch = async (url, options) => {
     calls.push({ url, options });
-    return { ok: true, json: async () => ({ status: "logged" }) };
+    if (calls.length > 1) throw new Error("backend down");
+    return { ok: true };
   };
+  class FakeResponse { constructor(body, init) { this.status = init.status; } }
   try {
-    const { logClick } = load(path.join("src", "lib", "api-server.ts"), {
-      "./video-labels": { videoLabels: () => [] },
-      "next/headers": {
-        cookies: async () => ({ get: () => undefined }),
-        headers: async () => new Headers({ "user-agent": "Googlebot/2.1" }),
-      },
-      "./backend-headers": { backendHeaders: () => ({}) },
+    const { POST } = load(path.join("src", "app", "api", "log", "event", "route.ts"), {
+      "next/server": { NextResponse: FakeResponse },
     });
-    await logClick({ event_type: "page_view", session_id: "session-1", page: "/" });
-    await new Promise(resolve => setImmediate(resolve));
+    const body = JSON.stringify({ action: "search_result_click", search_id: "abc", position: 2 });
+    const headers = new Headers({
+      "user-agent": "Mozilla/5.0", "x-tepki-visitor": "v-1", "x-tepki-session": "s-1",
+      "x-tepki-user": "u_abc", "x-tepki-bot": "0", "x-tepki-internal": "1",
+    });
+    assert.equal((await POST({ text: async () => body, headers })).status, 204);
+    assert.equal(calls[0].url, "https://service.example/log/event");
+    assert.equal(calls[0].options.body, body);
+    const sent = calls[0].options.headers;
+    assert.equal(sent["X-Visitor-Id"], "v-1");
+    assert.equal(sent["X-Session-Id"], "s-1");
+    assert.equal(sent["X-User-Id"], "u_abc");
+    assert.equal(sent["X-Is-Bot"], "0");
+    assert.equal(sent["X-Is-Internal"], "1");
+    assert.equal(sent["X-Client-User-Agent"], "Mozilla/5.0");
 
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, "https://service.example/log/click");
-    assert.equal(calls[0].options.headers.get("X-Client-User-Agent"), "Googlebot/2.1");
+    assert.equal((await POST({ text: async () => body, headers: new Headers() })).status, 204);
+    assert.equal(calls[1].options.headers["X-Is-Bot"], "0");
+    assert.equal((await POST({ text: async () => "not json", headers: new Headers() })).status, 204);
+    assert.equal((await POST({ text: async () => JSON.stringify({ page: "/" }), headers: new Headers() })).status, 204);
+    assert.equal((await POST({ text: async () => "x".repeat(5000), headers: new Headers() })).status, 204);
+    assert.equal((await POST({ text: async () => body, headers: new Headers({ "x-tepki-consent": "0" }) })).status, 204);
+    assert.equal(calls.length, 2);
   } finally {
     global.fetch = previousFetch;
     if (previousApiBase === undefined) delete process.env.API_BASE_URL;
     else process.env.API_BASE_URL = previousApiBase;
   }
+});
+
+test("bot detection matches crawlers, previews and scripts but not real browsers", () => {
+  const { isBotUserAgent } = load("src/lib/bot-detection.ts");
+  for (const ua of [
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2)",
+    "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 HeadlessChrome/120.0 Safari/537.36",
+    "TelegramBot (like TwitterBot)", "Pinterest/0.2 (+https://www.pinterest.com/bot.html)",
+    "Mozilla/5.0 (compatible; YandexImages/3.0; +http://yandex.com/bots)",
+    "WhatsApp/2.23.20.0", "python-requests/2.31", "", null,
+  ]) assert.equal(isBotUserAgent(ua), true, String(ua));
+  for (const ua of [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Mozilla/5.0 (Linux; Android 14) Chrome/124.0 Mobile Safari/537.36 Telegram-Android/10.12",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Mobile/15E148 [Pinterest/iOS]",
+  ]) assert.equal(isBotUserAgent(ua), false, ua);
+});
+
+test("filter-only searches are labelled as search pages", () => {
+  const { pageType } = load("src/lib/analytics.ts");
+  assert.equal(pageType("/", "?program=Test"), "search");
+  assert.equal(pageType("/", "?query=kedi"), "search");
+  assert.equal(pageType("/", "?page=2"), "home");
+  assert.equal(pageType("/popular"), "popular");
+});
+
+test("analytics identity issues ids to browsers, migrates legacy ids and respects consent", async () => {
+  const identity = load("src/lib/analytics-identity.ts");
+  const browser = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36";
+  let next = 0;
+  const resolve = (cookies, options = {}) => identity.resolveIdentity({
+    cookie: name => cookies[name], userAgent: browser, consentRequired: false, newId: () => `id-${++next}`, ...options,
+  });
+
+  const fresh = resolve({});
+  assert.equal(fresh.visitorId, "id-1");
+  assert.equal(fresh.sessionId, "id-2");
+  assert.deepEqual(fresh.set.map(cookie => [cookie.name, cookie.maxAge]), [["tepki_vid", 31536000], ["tepki_sid", 1800]]);
+
+  const legacy = "0F8FAD5B-D9CB-469F-A165-70867728950E";
+  const migrated = resolve({ tepki_user_id: legacy });
+  assert.equal(migrated.visitorId, legacy.toLowerCase());
+  assert.deepEqual(migrated.remove, ["tepki_user_id"]);
+  // A legacy Firebase uid must never become the anonymous visitor id.
+  assert.equal(resolve({ tepki_user_id: "example-firebase-uid" }).visitorId.startsWith("id-"), true);
+
+  const returning = resolve({ tepki_vid: "v-1", tepki_sid: "s-1", tepki_uid: "uid-1", tepki_internal: "1" });
+  assert.deepEqual([returning.visitorId, returning.sessionId, returning.uid, returning.isInternal], ["v-1", "s-1", "uid-1", true]);
+  assert.deepEqual(returning.set.map(cookie => cookie.name), ["tepki_sid"]);
+
+  const bot = resolve({}, { userAgent: "Googlebot/2.1" });
+  assert.equal(bot.isBot, true);
+  assert.deepEqual(bot.set, []);
+  assert.equal(bot.visitorId, undefined);
+
+  const noConsent = resolve({ tepki_vid: "v-1", tepki_sid: "s-1" }, { consentRequired: true });
+  assert.equal(noConsent.visitorId, undefined);
+  assert.equal(noConsent.consentDenied, true);
+  const deniedUser = resolve({ tepki_uid: "uid-1", tepki_internal: "1" }, { consentRequired: true });
+  assert.equal(deniedUser.uid, undefined);
+  assert.deepEqual(deniedUser.remove, ["tepki_uid", "tepki_internal"]);
+  assert.deepEqual(noConsent.remove, ["tepki_vid", "tepki_sid"]);
+  assert.equal(resolve({ tepki_consent: "granted" }, { consentRequired: true }).set.length, 2);
+
+  const hashed = await identity.hashUserId("uid-1", "secret");
+  assert.match(hashed, /^u_[0-9a-f]{24}$/);
+  assert.equal(hashed, await identity.hashUserId("uid-1", "secret"));
+  assert.notEqual(hashed, await identity.hashUserId("uid-1", "other"));
+  assert.notEqual(hashed, await identity.hashUserId("uid-1", undefined));
 });
 
 test("traffic attribution captures referrer host and supported UTM values once per tab session", () => {
@@ -168,56 +253,49 @@ function load(relative, overrides = {}) {
     if (id === "./search-filters" || id === "@/lib/search-filters") {
       return load(path.join("src", "lib", "search-filters.ts"));
     }
+    const local = id.startsWith("@/") ? path.resolve(__dirname, "..", "src", id.slice(2))
+      : id.startsWith(".") ? path.resolve(path.dirname(filename), id) : null;
+    const resolved = local && [".ts", ".tsx"].map(ext => local + ext).find(candidate => fs.existsSync(candidate));
+    if (resolved) return load(path.relative(path.resolve(__dirname, ".."), resolved), overrides);
     return originalRequire(id);
   };
   instance._compile(source, filename);
   return instance.exports;
 }
 
-test("page views send a click event without the no-op activity action", () => {
+test("page views are tracked once auth resolves, with first-view attribution and identity sync", () => {
   const previousWindow = global.window;
   const previousDocument = global.document;
   const previousIdleCallback = global.requestIdleCallback;
-  let effect;
-  const clicks = [];
-  const activities = [];
-  const cookies = [];
+  const effects = [];
+  const events = [];
+  const synced = [];
   global.window = {
     location: { search: "?q=fixture&utm_source=test" },
     requestIdleCallback: callback => { callback(); return 1; },
-    cancelIdleCallback() {},
+    addEventListener() {}, removeEventListener() {},
   };
   global.document = { readyState: "complete", referrer: "https://example.test/" };
   global.requestIdleCallback = global.window.requestIdleCallback;
   try {
     const { ActivityTracker } = load(path.join("src", "components", "activity-tracker.tsx"), {
-      react: { useEffect: callback => { effect = callback; }, useRef: current => ({ current }) },
-      "next/navigation": { usePathname: () => "/search", useSearchParams: () => new URLSearchParams("q=fixture") },
-      "@/lib/utils": {
-        getCookie: () => "session-1",
-        setCookie: (...args) => { cookies.push(args); },
+      react: { useEffect: callback => { effects.push(callback); }, useRef: current => ({ current }) },
+      "next/navigation": { usePathname: () => "/", useSearchParams: () => new URLSearchParams("q=fixture") },
+      "@/lib/analytics": {
+        track: (action, fields) => { events.push([action, fields]); },
+        syncAnalyticsIdentity: (...args) => { synced.push(args); },
       },
-      "@/app/actions": {
-        logClickAction: event => { clicks.push(event); },
-        logUserActivityAction: event => { activities.push(event); },
-      },
-      "@/context/auth-provider": { useAuth: () => ({ user: null, loading: false }) },
+      "@/context/auth-provider": { useAuth: () => ({ user: { uid: "uid-1" }, loading: false, isAdmin: true }) },
       "@/lib/traffic-attribution": {
         claimFirstPageViewAttribution: () => true,
-        getTrafficAttribution: () => ({ utm_source: "test" }),
+        getTrafficAttribution: () => ({ referrer: "example.test", utm_source: "test" }),
       },
     });
     ActivityTracker();
-    effect();
-    assert.deepEqual(activities, []);
-    assert.deepEqual(cookies, [["tepki_user_id", "session-1", 30]]);
-    assert.equal(clicks.length, 1);
-    const { timestamp, ...click } = clicks[0];
-    assert.ok(Date.parse(timestamp));
-    assert.deepEqual(click, {
-      event_type: "page_view", session_id: "session-1", page: "/search",
-      query: "fixture", metadata: { utm_source: "test" },
-    });
+    effects.forEach(effect => effect());
+    effects.forEach(effect => effect()); // token refresh: no second page view
+    assert.deepEqual(synced, [["uid-1", true], ["uid-1", true]]);
+    assert.deepEqual(events, [["page_view", { query: "fixture", referrer_host: "example.test", utm_source: "test" }]]);
   } finally {
     if (previousWindow === undefined) delete global.window;
     else global.window = previousWindow;
@@ -228,6 +306,34 @@ test("page views send a click event without the no-op activity action", () => {
   }
 });
 
+test("click logging maps legacy click types to product events", () => {
+  const events = [];
+  const previousWindow = global.window;
+  global.window = { location: { search: "?q=kedi" } };
+  try {
+    const { useActivityLogger } = load(path.join("src", "hooks", "use-activity-logger.ts"), {
+      react: { useCallback: callback => callback },
+      "@/lib/analytics": {
+        track: (action, fields) => events.push([action, fields]),
+        currentQuery: () => "kedi",
+      },
+    });
+    const { logClick } = useActivityLogger();
+    logClick("video_card_click", "123", { source: "video_card", position: 3, search_id: "s1" });
+    logClick("video_card_click", "123", { source: "video_card", position: 3 });
+    logClick("favorite_click", "123", { action: "remove", position: 0 });
+    logClick("download_click", "123", { sort: "popular" });
+    assert.deepEqual(events.map(([action]) => action), ["search_result_click", "video_click", "unfavorite", "download"]);
+    assert.deepEqual(events[0][1], {
+      tweet_id: "123", position: 3, source: "video_card", search_id: "s1", query: "kedi", props: {},
+    });
+    assert.deepEqual(events[3][1].props, { sort: "popular" });
+  } finally {
+    if (previousWindow === undefined) delete global.window;
+    else global.window = previousWindow;
+  }
+});
+
 test("public server searches forward sorting and candidate scope", async () => {
   const previousFetch = global.fetch;
   const bodies = [];
@@ -235,7 +341,7 @@ test("public server searches forward sorting and candidate scope", async () => {
     bodies.push(JSON.parse(options.body));
     return {
       ok: true, status: 200,
-      json: async () => ({ videos: [], total: 0, has_more: false, candidate_limit: 77 }),
+      json: async () => ({ videos: [], total: 0, has_more: false, candidate_limit: 77, search_id: "abc123" }),
     };
   };
   const shared = { "./video-labels": { videoLabels: () => [] } };
@@ -247,6 +353,7 @@ test("public server searches forward sorting and candidate scope", async () => {
     });
     const result = await server.searchVideos("A name", 2, 12, "popular");
     assert.equal(result.candidate_limit, 77);
+    assert.equal(result.search_id, "abc123");
     assert.deepEqual(bodies[0], { query: "A name", page: 2, limit: 12, sort: "popular" });
   } finally { global.fetch = previousFetch; }
 });
@@ -1275,8 +1382,7 @@ test("download proxy preserves visitor forwarding through the server client", as
       "./video-labels": { videoLabels: () => [] },
       "./backend-headers": forwarding,
       "next/headers": {
-        cookies: async () => ({ get: () => ({ value: "analytics-only" }) }),
-        headers: async () => new Headers({ "X-Forwarded-For": "198.51.100.1, 203.0.113.7" }),
+        headers: async () => new Headers({ "X-Forwarded-For": "198.51.100.1, 203.0.113.7", "x-tepki-session": "analytics-only" }),
       },
     });
     const { GET } = load(path.join("src", "app", "api", "download", "route.ts"), {

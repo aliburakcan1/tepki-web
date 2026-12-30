@@ -330,11 +330,17 @@ Roll out the service first (including its date indexes), then the web.
 
 # Anonymous visitor identity
 
-The existing `tepki_user_id` cookie keeps anonymous visitor correlation for a
-rolling 30 days, refreshed on each page visit. Authenticated users retain the
-existing 365-day UID cookie. No separate visit ID or additional analytics
-fields are created; current activity events use this ID for correlation and
-the service's existing rate-limit key.
+`src/proxy.ts` issues a random visitor ID (`tepki_vid`, 365 days) and session ID
+(`tepki_sid`, 30 minutes, renewed on activity). Responses that set them are sent
+as `Cache-Control: private`. The former `tepki_user_id` cookie is migrated and removed.
+
+Set `ANALYTICS_HASH_SECRET` (server-only, e.g. `openssl rand -hex 32`) in production:
+signed-in user IDs are sent only as an HMAC and are omitted while it is missing.
+Changing it makes existing users look new.
+
+With `NEXT_PUBLIC_ANALYTICS_CONSENT_REQUIRED=true` (build-time, off by default) no
+identifiers or product events, including server-side searches, are recorded until
+the visitor accepts. Deploy the service first; it enforces `X-Analytics-Consent`.
 
 ## Traffic attribution
 

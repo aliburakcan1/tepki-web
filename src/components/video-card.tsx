@@ -30,11 +30,11 @@ import { FILTER_FIELDS, filterHref } from "@/lib/search-filters";
 import { SoundStickerButton } from "./sound-sticker-button";
 
 
-export function VideoCard({ video, position }: { video: Video, position?: number }) {
+export function VideoCard({ video, position, searchId }: { video: Video, position?: number, searchId?: string }) {
     const { isFavorite, toggleFavorite } = useFavorites();
     const { t } = useLanguage();
     const { logClick } = useActivityLogger();
-    const { handleShare, handleDownload } = useVideoActions(video, { source: 'video_card', position });
+    const { handleShare, handleDownload } = useVideoActions(video, { source: 'video_card', position, search_id: searchId });
     const [fullVideoDetails, setFullVideoDetails] = useState<Video | null>(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [detailsError, setDetailsError] = useState(false);
@@ -50,7 +50,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     const handleInfoClick = async () => {
         logClick('info_click', video.tweet_id, {
             source: 'video_card',
-            position
+            position,
+            search_id: searchId
         });
         await loadDetails();
     }
@@ -61,7 +62,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
         logClick('favorite_click', video.tweet_id, {
             source: 'video_card',
             action: isFavorite(video.id) ? 'remove' : 'add',
-            position
+            position,
+            search_id: searchId
         });
         toggleFavorite(video);
     };
@@ -69,7 +71,8 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     const handleVideoCardClick = () => {
         logClick('video_card_click', video.tweet_id, {
             source: 'video_card',
-            position
+            position,
+            search_id: searchId
         });
     };
 
@@ -91,7 +94,7 @@ export function VideoCard({ video, position }: { video: Video, position?: number
     return (
         <Card className="w-full overflow-hidden flex flex-col transition-all duration-300 hover:shadow-lg hover:border-primary/50">
             <CardContent className="p-0">
-                <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} />
+                <TwitterVideoEmbedMemo tweetId={video.tweet_id} title={video.title} source="video_card" position={position} searchId={searchId} />
             </CardContent>
             <CardHeader className="p-4 flex-grow">
                 <Link href={`/video/${createVideoSlug(video.title)}`} onClick={handleVideoCardClick}>

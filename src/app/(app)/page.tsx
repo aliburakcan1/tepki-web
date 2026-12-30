@@ -55,7 +55,7 @@ async function StreamingVideoSlot({
     filterKey: string;
     index: number;
 }) {
-    const { videos } = await getCachedVideos(query, page, sort, filterKey);
+    const { videos, search_id: searchId } = await getCachedVideos(query, page, sort, filterKey);
     const video = videos[index];
 
     if (!video) return null;
@@ -65,7 +65,7 @@ async function StreamingVideoSlot({
             className="animate-in fade-in-0 slide-in-from-bottom-4"
             style={{ animationDuration: '400ms', animationDelay: `${index * 40}ms` }}
         >
-            <VideoCard video={video} position={index} />
+            <VideoCard video={video} position={index} searchId={searchId} />
         </div>
     );
 }

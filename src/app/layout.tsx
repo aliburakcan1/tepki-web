@@ -7,6 +7,7 @@ import { LanguageProvider } from '@/context/language-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { ActivityTracker } from '@/components/activity-tracker';
+import { ConsentBanner } from '@/components/consent-banner';
 import { Inter, Space_Grotesk } from 'next/font/google';
 
 const inter = Inter({
@@ -67,6 +68,7 @@ export default function RootLayout({
             </Suspense>
             {children}
             <Toaster />
+            <ConsentBanner />
           </LanguageProvider>
         </AuthProvider>
       </body>

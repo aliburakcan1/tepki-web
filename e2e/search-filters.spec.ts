@@ -21,7 +21,7 @@ test.describe('shareable search filters', () => {
   let session: string;
   test.beforeEach(async ({ context, baseURL }, info) => {
     session = `filters-${info.title.replace(/\W/g, '-')}`;
-    await context.addCookies([{ name: 'tepki_user_id', value: session, url: baseURL! }]);
+    await context.addCookies([{ name: 'tepki_sid', value: session, url: baseURL! }]);
   });
 
   test('a direct annotation program link loads its filtered results', async ({ page, request }) => {
@@ -109,6 +109,22 @@ test.describe('shareable search filters', () => {
     await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
     await expect(page.locator(cards)).toHaveCount(12);
     expect(new URL(page.url()).searchParams.get('sort')).toBe('popular');
+  });
+
+  test('server actions do not refetch the page and repeat its search', async ({ page }) => {
+    const refetches: string[] = [];
+    page.on('request', request => {
+      const headers = request.headers();
+      if (headers['rsc'] && !headers['next-router-prefetch'] && request.url().includes('people=Ada')) {
+        refetches.push(request.url());
+      }
+    });
+    const action = page.waitForResponse(response => Boolean(response.request().headers()['next-action']));
+    await page.goto('/?people=Ada');
+    await action;
+    await expect(page.locator(cards)).toHaveCount(12);
+    await page.waitForLoadState('networkidle');
+    expect(refetches).toEqual([]);
   });
 
   test('filtered service failures do not become empty results and retry fetches fresh data', async ({ page, request }) => {

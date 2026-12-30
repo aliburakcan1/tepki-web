@@ -13,9 +13,11 @@ import {
     signInWithEmailAndPassword,
     signOut,
     updateProfile,
+    getAdditionalUserInfo,
     User as FirebaseUser
 } from 'firebase/auth';
 import type { User } from '@/lib/types';
+import { syncAnalyticsIdentity, track } from '@/lib/analytics';
 
 interface AuthContextType {
   user: User | null;
@@ -88,6 +90,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const provider = new GoogleAuthProvider();
         const result = await signInWithPopup(auth, provider);
         handleAuthSuccess(result.user);
+        syncAnalyticsIdentity(result.user.uid, false);
+        track(getAdditionalUserInfo(result)?.isNewUser ? 'signup' : 'login', { source: 'google' });
     } catch (error) {
         throw error;
     }
@@ -98,6 +102,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const result = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(result.user, { displayName: nickname });
         handleAuthSuccess(result.user, nickname);
+        syncAnalyticsIdentity(result.user.uid, false);
+        track('signup', { source: 'email' });
     } catch (error) {
         throw error;
     }
@@ -107,13 +113,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
         const result = await signInWithEmailAndPassword(auth, email, password);
         // The token listener updates the profile and permissions.
+        syncAnalyticsIdentity(result.user.uid, false);
+        track('login', { source: 'email' });
     } catch (error) {
         throw error;
     }
   };
 
   const logOut = async () => {
+    track('logout');
     await signOut(auth);
+    syncAnalyticsIdentity(null, false);
     // The token listener clears the profile and permissions.
   };
 

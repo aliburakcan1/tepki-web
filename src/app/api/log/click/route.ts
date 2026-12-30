@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { backendHeaders as buildBackendHeaders } from '@/lib/backend-headers';
 
 const API_BASE_URL = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -18,9 +19,10 @@ export async function POST(request: NextRequest) {
     const backendUrl = `${API_BASE_URL}/log/click`;
     
     const backendHeaders: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'X-Session-Id': body.session_id,
+      ...buildBackendHeaders(request.headers),
     };
+    // Legacy clients (tabs opened before the analytics rollout) send their own id.
+    backendHeaders['X-Session-Id'] ??= String(body.session_id).slice(0, 64);
     const clientUserAgent = request.headers.get('user-agent')?.slice(0, 512);
     if (clientUserAgent) {
       backendHeaders['X-Client-User-Agent'] = clientUserAgent;

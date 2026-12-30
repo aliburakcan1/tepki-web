@@ -18,7 +18,7 @@ const notice = {
       {
         title: "Çerezler ve tarayıcı depolaması",
         paragraphs: [
-          "tepki_user_id çerezi, ziyaretleri ve etkileşimleri ilişkilendirmek için kullanılır. Giriş yapmamış ziyaretçiler için rastgele bir kimlik içerir, 30 gün sürer ve ziyaretlerde yenilenir. Giriş yapanlarda Firebase kullanıcı kimliğini içerir ve oluşturulduğunda 365 günlük süreyle ayarlanır.",
+          "Ziyaretleri ve etkileşimleri ilişkilendirmek için birinci taraf çerezler kullanırız. tepki_vid rastgele bir ziyaretçi kimliği içerir ve 365 gün sürer; tepki_sid rastgele bir oturum kimliği içerir ve son etkinlikten 30 dakika sonra sona erer. İkisi de sunucu tarafından ayarlanır ve sayfa betikleri tarafından okunamaz. Giriş yaptığınızda tepki_uid Firebase kullanıcı kimliğinizi 365 günlük süreyle tutar ve çıkış yapınca silinir; bu kimlik kayıtlara yalnızca tek yönlü özetlenmiş (hash) bir değer olarak gönderilir. tepki_internal yönetici cihazlarını işaretleyerek iç trafiği istatistiklerden ayırır. Önceki sürümün tepki_user_id çerezi ilk ziyarette silinir. Rıza istendiğinde tercihiniz tepki_consent çerezinde tutulur.",
           "language yerel depolamada seçtiğiniz dili tutar. tepki_random_seen, rastgele gösterilen son videoları; tepki_page_view_attribution_sent ise ilk ziyaret kaynağının sekmede gönderilip gönderilmediğini oturum depolamasında tutar. Oturum depolaması sekme oturumu boyunca, yerel depolama ise temizlenene kadar kalabilir. Firebase de oturumu sürdürmek için tarayıcı depolaması kullanabilir.",
         ],
       },
@@ -67,7 +67,7 @@ const notice = {
       {
         title: "Cookies and browser storage",
         paragraphs: [
-          "The tepki_user_id cookie links visits and interactions. For signed-out visitors it contains a random ID, lasts 30 days and is renewed on visits. For signed-in users it contains the Firebase user ID and is set for 365 days when created.",
+          "We use first-party cookies to link visits and interactions. tepki_vid contains a random visitor ID and lasts 365 days; tepki_sid contains a random session ID and expires 30 minutes after the last activity. Both are set by the server and cannot be read by page scripts. When you sign in, tepki_uid keeps your Firebase user ID for 365 days and is removed when you sign out; it is only sent to logs as a one-way hashed value. tepki_internal marks administrator devices so internal traffic is excluded from statistics. The previous tepki_user_id cookie is deleted on your first visit. When consent is requested, your choice is stored in the tepki_consent cookie.",
           "The language local storage entry keeps your chosen language. In session storage, tepki_random_seen keeps recently shown random videos and tepki_page_view_attribution_sent records whether the first visit's attribution was sent in the tab. Session storage can last for the tab session and local storage can remain until cleared. Firebase may also use browser storage to maintain sign-in.",
         ],
       },
