@@ -47,10 +47,13 @@ test("a regular member automatically gets ranked pages and standard fallback", a
 
     const snapshot = "0123456789abcdef".repeat(2);
     const rankingRequests: { query: string; page: number; snapshot: string | null }[] = [];
-    await page.route("**/api/search/member", route => {
+    let releaseRanking = () => {};
+    const rankingHeld = new Promise<void>(resolve => { releaseRanking = resolve; });
+    await page.route("**/api/search/member", async route => {
         expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
         const body = route.request().postDataJSON();
         rankingRequests.push({ query: body.query, page: body.page, snapshot: body.snapshot });
+        if (rankingRequests.length === 1) await rankingHeld;
         if (body.query === "unavailable") return route.fulfill({ json: { status: "standard" } });
         const tweetId = String(1900 + body.page);
         return route.fulfill({ json: {
@@ -64,6 +67,10 @@ test("a regular member automatically gets ranked pages and standard fallback", a
     await page.locator('input[name="password"]').fill("synthetic-password");
     await page.locator('button[type="submit"]').click();
     await expect(page.getByText("Gelişmiş sıralama açık.")).toBeVisible();
+    // Standard results stay on screen while the first ranked page is still loading.
+    await expect.poll(() => rankingRequests.length).toBe(1);
+    await expect(page.getByRole("link", { name: "Fixture video 25", exact: true })).toBeVisible();
+    releaseRanking();
     await expect(page.getByRole("link", { name: "Ranked fixture 1", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Sonraki", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`rank=${snapshot}`));

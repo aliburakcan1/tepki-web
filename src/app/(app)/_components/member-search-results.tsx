@@ -63,10 +63,10 @@ export function MemberSearchResults({ query, page, filterKey, snapshot, children
         return () => controller.abort();
     }, [key, uid, query, page, filterKey, snapshot]);
 
-    if (!uid) return children;
-    if (result?.key !== key) return <VideoGrid isLoading videos={[]} />;
-    const { data } = result;
-    if (data.status === "applied") {
+    const data = uid && result?.key === key ? result.data : null;
+    // Later ranked pages must not flash the standard order, which differs from the snapshot.
+    if (uid && !data && snapshot) return <VideoGrid isLoading videos={[]} />;
+    if (data?.status === "applied") {
         return <>
             {!data.videos.length && filterKey ? <FilteredEmptyState /> :
                 <VideoGrid videos={data.videos.map(video => ({ ...video, id: video.tweet_id }))} />}
@@ -74,15 +74,16 @@ export function MemberSearchResults({ query, page, filterKey, snapshot, children
                 <Pagination currentPage={page} hasMore={data.has_more} rankingSnapshot={data.snapshot} />}
         </>;
     }
-    if (data.status === "expired" || snapshot) {
+    if (data && (data.status === "expired" || snapshot)) {
         const firstPage = resetSearchPage(new URLSearchParams(params.toString()));
         return <p role="status" className="text-sm text-muted-foreground">
             {t.search.rankingExpired}{" "}
             <Link href={`/?${firstPage}`} className="underline">{t.search.restartRanking}</Link>
         </p>;
     }
+    // Keep standard results on screen while the first ranked page loads.
     return <>
-        <p role="status" className="mb-3 text-sm text-muted-foreground">{t.search.standardRanking}</p>
+        {data && <p role="status" className="mb-3 text-sm text-muted-foreground">{t.search.standardRanking}</p>}
         {children}
     </>;
 }
