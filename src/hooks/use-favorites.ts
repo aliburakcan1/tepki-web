@@ -5,6 +5,7 @@ import { startTransition, useState, useEffect, useCallback } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import type { Video } from '@/lib/types';
 import { useAuth } from '@/context/auth-provider';
+import { useLanguage } from '@/context/language-provider';
 import { getVideoDetailsAction } from '@/app/actions';
 import { db } from '@/lib/firebase';
 import { 
@@ -44,6 +45,7 @@ export const useFavorites = () => {
     const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
     const [loadedFor, setLoadedFor] = useState<string | null>(null);
     const { toast } = useToast();
+    const { t } = useLanguage();
 
     useEffect(() => {
         if (!user?.uid) {
@@ -99,8 +101,8 @@ export const useFavorites = () => {
   const toggleFavorite = async (video: Video) => {
     if (!user) {
         toast({
-            title: "Login Required",
-            description: "You need to be logged in to add videos to your favorites.",
+            title: t.favorites.loginRequired,
+            description: t.favorites.loginRequiredDescription,
             variant: "destructive",
         });
         return;
@@ -143,15 +145,16 @@ export const useFavorites = () => {
         }
         
         toast({
-            title: isCurrentlyFavorite ? "Removed from Favorites" : "Added to Favorites",
-            description: `"${video.title}" has been ${isCurrentlyFavorite ? 'removed from' : 'added to'} your favorites.`,
+            title: isCurrentlyFavorite ? t.favorites.removed : t.favorites.added,
+            description: (isCurrentlyFavorite ? t.favorites.removedDescription : t.favorites.addedDescription)
+                .replace('{title}', () => video.title),
         });
     } catch (error) {
         // Revert optimistic update on error
         setFavoriteIds(favoriteIds);
         toast({
-            title: "Error",
-            description: "Failed to update favorites. Please try again.",
+            title: t.favorites.errorTitle,
+            description: t.favorites.errorDescription,
             variant: "destructive",
         });
     }
