@@ -15,7 +15,7 @@ export function EmptyVideoState({ suggestSearch = false }: { suggestSearch?: boo
     );
 }
 
-export function VideoGrid({ videos, isLoading }: { videos: Video[], isLoading?: boolean }) {
+export function VideoGrid({ videos, isLoading, animate = true }: { videos: Video[], isLoading?: boolean, animate?: boolean }) {
     if(isLoading) {
         return (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -31,12 +31,13 @@ export function VideoGrid({ videos, isLoading }: { videos: Video[], isLoading?: 
     }
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 animate-in fade-in duration-500">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6${animate ? " animate-in fade-in duration-500" : ""}`}>
             {videos.map((video, i) => (
                 <div 
                     key={video.id} 
-                    className="animate-in fade-in-0 slide-in-from-bottom-4"
-                    style={{ animationDelay: `${i * 50}ms`, animationDuration: '500ms' }}
+                    data-video-id={video.tweet_id}
+                    className={animate ? "animate-in fade-in-0 slide-in-from-bottom-4" : undefined}
+                    style={animate ? { animationDelay: `${i * 50}ms`, animationDuration: '500ms' } : undefined}
                 >
                     <VideoCard video={video} position={i} />
                 </div>

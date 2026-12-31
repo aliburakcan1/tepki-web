@@ -114,9 +114,11 @@ async function StreamingVideoGrid({ query, page, sort, filterKey }: SearchReques
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {videos.map((video, index) => (
-                <Suspense key={video.id} fallback={<VideoSkeleton />}>
-                    <StreamingVideoSlot query={query} page={page} sort={sort} filterKey={filterKey} index={index} />
-                </Suspense>
+                <div key={video.id} data-video-id={video.tweet_id} className="grid">
+                    <Suspense fallback={<VideoSkeleton />}>
+                        <StreamingVideoSlot query={query} page={page} sort={sort} filterKey={filterKey} index={index} />
+                    </Suspense>
+                </div>
             ))}
         </div>
     );

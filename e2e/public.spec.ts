@@ -427,7 +427,8 @@ test.describe('public pages', () => {
     });
     await page.goto('/?query=fixture');
     // Cards count only once half of them is on screen.
-    await page.getByRole('link', { name: 'Fixture video 25', exact: true }).scrollIntoViewIfNeeded();
+    // The card can be replaced while it streams in, so retry until the scroll lands.
+    await expect(() => page.getByRole('link', { name: 'Fixture video 25', exact: true }).scrollIntoViewIfNeeded()).toPass();
     await expect.poll(() => events.find(event => event.action === 'impression')?.props?.tweet_ids).toMatch(/^\d+(,\d+)*$/);
     const shown = events.filter(event => event.action === 'impression').flatMap(event => String(event.props!.tweet_ids).split(','));
     expect(new Set(shown).size).toBe(shown.length);
