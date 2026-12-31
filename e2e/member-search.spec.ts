@@ -70,7 +70,9 @@ test("a regular member automatically gets ranked pages and standard fallback", a
     // Standard results stay on screen while the first ranked page is still loading.
     await expect.poll(() => rankingRequests.length).toBe(1);
     await expect(page.getByRole("link", { name: "Fixture video 25", exact: true })).toBeVisible();
+    await expect(page.getByText("Gelişmiş sıralama çalışıyor…")).toBeVisible();
     releaseRanking();
+    await expect(page.getByText("Gelişmiş sıralama uygulandı.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Ranked fixture 1", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Sonraki", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`rank=${snapshot}`));
